@@ -21,7 +21,7 @@ const sub=id=>D.subjects.find(s=>s.id===id);
 const defaults={examDate:"",dailyGoal:120,weeklyGoal:1200,monthlyGoal:4800};
 let db=loadDB();
 function activateContest(id,save=true){
-  const catalog=window.PRF_EDITAIS||{prf:window.PRF_EDITAL};
+  const catalog={...(window.PRF_EDITAIS||{prf:window.PRF_EDITAL}),...(window.PRF_CUSTOM_EDITAIS||{})};
   const key=catalog[id]?id:"prf";
   if(!db.contestTopics) db.contestTopics={};
   if(db.settings?.contestId && db.settings.contestId!==key) db.contestTopics[db.settings.contestId]=db.topics||{};
@@ -47,14 +47,14 @@ function inWeek(s){const d=new Date(s+"T12:00:00"),a=weekStart(),b=new Date(a);b
 function examDays(){if(!db.settings.examDate)return null;const a=new Date();a.setHours(0,0,0,0);return Math.ceil((new Date(db.settings.examDate+"T00:00:00")-a)/86400000)}
 function doneTopics(){return D.subjects.reduce((n,s)=>n+s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length,0)}
 function allTopics(){return D.subjects.reduce((n,s)=>n+s.topics.length,0)}
-function contestOptions(){return Object.entries(window.PRF_EDITAIS||{prf:window.PRF_EDITAL}).map(([id,x])=>({id,name:x.nome||id,edital:x.edital||"",banca:x.banca||""}))}
+function contestOptions(){return Object.entries({...window.PRF_EDITAIS,...(window.PRF_CUSTOM_EDITAIS||{})}).map(([id,x])=>({id,name:x.nome||id,edital:x.edital||"",banca:x.banca||"",custom:!!x.custom}))}
 function navItems(){
   const n=[
     ["dashboard","Dashboard","⌂"],["registro","Registro de estudos","▤"],["flashcards","Flashcards","▣"],
     ["plano","Plano de estudos","◈"],["cronograma","Cronograma semanal","◷"],["edital","Conteúdo do edital","☷"],
     ["desempenho","Desempenho","◉"],["config","Configurações","⚙"]
   ];
-  if(window.PRFCLOUD?.profile?.role==="admin") n.push(["admin","Gerenciar acessos","♛"],["media","Mídia do site","▧"]);
+  if(window.PRFCLOUD?.profile?.role==="admin") n.push(["admin","Gerenciar acessos","♛"],["editais-admin","Banco de editais","▤"],["media","Mídia do site","▧"]);
   return n;
 }
 function renderShell(){
@@ -133,7 +133,51 @@ function admin(c){
     c.querySelector("[data-admin-refresh]")?.addEventListener("click",()=>admin(c),{once:true});
   }).catch(err=>{c.querySelector("#admin-grid").innerHTML='<div class="empty">Falha ao carregar usuários: '+esc(err?.message||"erro desconhecido")+'</div>'});
 }
-function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media}[view]||dashboard)($("#page"));applySiteMedia();renderTimer();if(modal)openModal(modal)}
+function editaisAdmin(c){
+  const me=window.PRFCLOUD?.profile;
+  if(me?.role!=="admin"){c.innerHTML='<section class="section-card"><h2>Acesso restrito</h2><p class="muted">Esta área é exclusiva do administrador.</p></section>';return}
+  const custom=Object.entries(window.PRF_CUSTOM_EDITAIS||{});
+  c.innerHTML='<div class="page-head"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h1>Banco de editais</h1><p>Cadastre novos concursos e disponibilize-os para todos os usuários da plataforma.</p></div></div>'+
+  '<section class="panel edital-admin-form"><div class="panel-head"><div><span class="section-kicker">NOVO CONCURSO</span><h2>Adicionar outro edital</h2><p class="muted">O concurso cadastrado aparecerá automaticamente no seletor da área Conteúdo do edital.</p></div></div>'+
+  '<div class="form-grid">'+field("Nome do concurso",'<input id="ce-nome" placeholder="Ex.: Polícia Civil da Bahia">')+
+  field("Cargo",'<input id="ce-cargo" placeholder="Ex.: Investigador">')+
+  field("Banca",'<input id="ce-banca" placeholder="Ex.: Cebraspe">')+
+  field("Edital / referência",'<input id="ce-edital" placeholder="Ex.: Edital nº 01/2026">')+
+  field("Quantidade de questões",'<input id="ce-itens" type="number" min="0" placeholder="Ex.: 120">')+
+  field("Duração da prova",'<input id="ce-duracao" placeholder="Ex.: 4h30">')+
+  field("Modelo da prova",'<input id="ce-modelo" placeholder="Ex.: Múltipla escolha">')+
+  field("Disciplinas e tópicos",'<textarea id="ce-subjects" rows="10" placeholder="Uma disciplina por linha, neste formato:\nPortuguês|8|Interpretação de texto;Gramática;Redação oficial\nDireito Penal|7|Princípios;Aplicação da lei penal;Crimes contra a Administração\nInformática|4|Windows;Internet;Segurança da informação"></textarea>',true)+'</div>'+
+  '<div class="notice">Formato: <b>Disciplina | Peso | Tópico 1;Tópico 2;Tópico 3</b>. O peso é usado pelo plano de estudos.</div>'+
+  '<div class="form-actions"><button class="btn btn-primary" data-save-custom-edital>Salvar e publicar edital</button></div></section>'+
+  '<section class="panel"><div class="panel-head"><div><span class="section-kicker">EDITAIS CADASTRADOS</span><h2>Banco de concursos</h2></div></div>'+
+  '<div class="custom-editais-list">'+
+  '<article class="custom-edital-row"><div><b>PRF — Policial Rodoviário Federal</b><small>Edital integrado ao sistema · '+(window.PRF_EDITAL.banca||"Cebraspe")+'</small></div><span class="badge">INTEGRADO</span></article>'+
+  '<article class="custom-edital-row"><div><b>PMBA — Soldado</b><small>Edital integrado ao sistema · FCC</small></div><span class="badge">INTEGRADO</span></article>'+
+  (custom.length?custom.map(([id,x])=>'<article class="custom-edital-row"><div><b>'+esc(x.nome)+'</b><small>'+esc(x.cargo||"")+' · '+esc(x.banca||"")+' · '+esc(x.edital||"")+'</small></div><div class="custom-edital-actions"><span class="badge">PERSONALIZADO</span><button class="btn btn-sm btn-danger" data-delete-custom="'+esc(id)+'">Remover</button></div></article>').join(""):'')+
+  '</div></section>';
+  c.querySelector("[data-save-custom-edital]").onclick=async()=>{
+    const nome=$("#ce-nome",c).value.trim(),cargo=$("#ce-cargo",c).value.trim(),banca=$("#ce-banca",c).value.trim(),edital=$("#ce-edital",c).value.trim();
+    const itens=Math.max(0,Number($("#ce-itens",c).value)||0),duracao=$("#ce-duracao",c).value.trim(),modelo=$("#ce-modelo",c).value.trim(),raw=$("#ce-subjects",c).value.trim();
+    if(!nome)return toast("Informe o nome do concurso.");
+    const subjects=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean).map((line,i)=>{
+      const p=line.split("|"),name=(p[0]||"").trim(),weight=Math.max(1,Number((p[1]||"5").trim())||5),topics=(p[2]||"").split(";").map(t=>t.trim()).filter(Boolean);
+      return {id:slug(name)+"-"+i,name,block:1,strategicWeight:weight,topics};
+    }).filter(x=>x.name&&x.topics.length);
+    if(!subjects.length)return toast("Cadastre pelo menos uma disciplina com tópicos.");
+    const id="custom-"+slug(nome)+"-"+Date.now().toString(36);
+    try{
+      const saved=await window.PRFCLOUD.saveCustomEdital({id,nome,cargo,edital,banca,prova:{itens,duracao,modelo},subjects,custom:true});
+      window.PRF_CUSTOM_EDITAIS[id]={...saved,custom:true};
+      toast("Edital cadastrado e publicado para os usuários.");render();
+    }catch(e){toast(e?.message||"Não foi possível salvar o edital.")}
+  };
+  c.querySelectorAll("[data-delete-custom]").forEach(btn=>btn.onclick=async()=>{
+    if(!confirm("Remover este edital do seletor dos usuários?"))return;
+    try{await window.PRFCLOUD.deleteCustomEdital(btn.dataset.deleteCustom);delete window.PRF_CUSTOM_EDITAIS[btn.dataset.deleteCustom];toast("Edital removido.");render()}catch(e){toast(e?.message||"Não foi possível remover.")}
+  });
+}
+function slug(v){return String(v||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)}
+function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media,"editais-admin":editaisAdmin}[view]||dashboard)($("#page"));applySiteMedia();renderTimer();if(modal)openModal(modal)}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
@@ -396,6 +440,11 @@ document.addEventListener("click",e=>{const a=e.target.closest?.('[data-action="
 async function bootCloudApp(){
   try{
     await loadSiteMedia();
+    window.PRF_CUSTOM_EDITAIS={};
+    if(window.PRFCLOUD?.listCustomEditais){
+      const rows=await window.PRFCLOUD.listCustomEditais();
+      (rows||[]).forEach(x=>{window.PRF_CUSTOM_EDITAIS[x.id]={...x,custom:true}});
+    }
     const remote=await window.PRFCLOUD.loadState();
     const hasLocal=Array.isArray(db.records)&&db.records.length||Array.isArray(db.flashcards)&&db.flashcards.length||Object.keys(db.topics||{}).length>0||db.settings.examDate;
     if(remote&&remote.settings&&Array.isArray(remote.records)){
