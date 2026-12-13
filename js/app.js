@@ -1,37 +1,253 @@
-(()=>{const KEY="prfJucaStudyV3";const D=window.PRF_EDITAL;const $=s=>document.querySelector(s);const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));let view="dashboard";let editId=null;let timer={running:false,paused:false,minimized:false,subject:"",startedAt:null,elapsed:0,interval:null};
-const defaults={examDate:"",dailyGoal:120,weeklyGoal:1200,monthlyGoal:4800};let db=load();
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");return x&&x.settings?x:{settings:{...defaults},records:[],topics:{},overrides:{}}}catch{return {settings:{...defaults},records:[],topics:{},overrides:{}}}}
-function save(){localStorage.setItem(KEY,JSON.stringify(db));render();updateTimerUI()}
-function fmtMin(m){m=Math.max(0,Math.round(Number(m)||0));return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"min"}
-function fmtClock(sec){sec=Math.max(0,Math.floor(sec));return String(Math.floor(sec/3600)).padStart(2,"0")+":"+String(Math.floor(sec%3600/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")}
-function dayKey(d=new Date()){return d.toISOString().slice(0,10)}function monthKey(d=new Date()){return d.toISOString().slice(0,7)}
-function recMinutes(r){return Number(r.seconds)!=null?Number(r.seconds)/60:(Number(r.minutes)||0)}
-function fmtStudyTime(r){const sec=Number(r.seconds)!=null?Number(r.seconds):Math.round((Number(r.minutes)||0)*60);if(sec<60)return sec+"s";return fmtMin(sec/60)}
-function totalFor(filter){return db.records.filter(filter).reduce((a,r)=>a+recMinutes(r),0)}
-function subject(id){return D.subjects.find(s=>s.id===id)}
-function topicDone(s){return s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length}
-function pct(a,b){return b?Math.round(a/b*100):0}
-function daysToExam(){if(!db.settings.examDate)return null;const a=new Date();a.setHours(0,0,0,0);const b=new Date(db.settings.examDate+"T00:00:00");return Math.ceil((b-a)/86400000)}
-function nav(){return [{id:"dashboard",label:"Dashboard"},{id:"registro",label:"Registro de estudos"},{id:"plano",label:"Plano de estudos"},{id:"cronograma",label:"Cronograma semanal"},{id:"edital",label:"Conteúdo do edital"},{id:"config",label:"Configurações"}]}
-function layout(){const app=$("#app");app.innerHTML='<div class="app-shell"><aside class="sidebar"><div class="brand"><div class="brand-copy"><b>PRF JUCA</b><small class="brand-mentor">Juca Mentor</small><small>Registro de Estudos</small></div></div><nav class="nav">'+nav().map(n=>'<button class="'+(view===n.id?"active":"")+'" data-nav="'+n.id+'">'+n.label+'</button>').join("")+'</nav><div class="juca-sidebar-character" aria-hidden="true"><img class="juca-sidebar-character-img" alt="Juca Mentor" src="/assets/juca-mentor.webp"></div></aside><div class="juca-fixed-character" aria-hidden="true"><img src="/assets/juca-mentor.webp" alt=""></div><main class="main"><div class="topbar"><div class="topbar-brand"><div><strong>Juca Mentor</strong><small style="display:block">Preparação PRF</small></div></div><span class="badge">PRF · Edital 2021 · Cebraspe</span></div><section id="content"></section></main></div><div id="timer"></div>'}
-function render(){layout();document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});const c=$("#content");({dashboard,registro,plano,cronograma,edital,config}[view]||dashboard)(c);renderTimer();updateTimerUI()}
-function dashboard(c){const today=totalFor(r=>r.date===dayKey()),month=totalFor(r=>r.date.slice(0,7)===monthKey()),week=totalFor(r=>{const d=new Date(r.date+"T12:00:00");const now=new Date();const monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7));monday.setHours(0,0,0,0);const rd=new Date(r.date+"T12:00:00");return rd>=monday});const days=daysToExam();const overall=D.subjects.reduce((a,s)=>a+topicDone(s),0),topics=D.subjects.reduce((a,s)=>a+s.topics.length,0);const ranking=D.subjects.map(s=>({s,m:totalFor(r=>r.s===s.id)})).sort((a,b)=>b.m-a.m);c.innerHTML='<div class="eyebrow">Controle diário</div><h1 class="page-title">Dashboard de estudos</h1><p class="sub">Uma planilha de estudos PRF com cronômetro líquido, registros e metas em um só lugar.</p><div class="grid g4"><div class="card stat"><div class="label">Hoje</div><div class="num">'+fmtMin(today)+'</div><small>Meta: '+fmtMin(db.settings.dailyGoal)+'</small><div class="progress"><i style="width:'+Math.min(100,today/db.settings.dailyGoal*100)+'%"></i></div></div><div class="card stat"><div class="label">Esta semana</div><div class="num">'+fmtMin(week)+'</div><small>Meta: '+fmtMin(db.settings.weeklyGoal)+'</small><div class="progress"><i style="width:'+Math.min(100,week/db.settings.weeklyGoal*100)+'%"></i></div></div><div class="card stat"><div class="label">Este mês</div><div class="num">'+fmtMin(month)+'</div><small>Meta: '+fmtMin(db.settings.monthlyGoal)+'</small><div class="progress"><i style="width:'+Math.min(100,month/db.settings.monthlyGoal*100)+'%"></i></div></div><div class="card stat"><div class="label">Prova</div><div class="num">'+(days===null?"—":days<0?"0":days)+'</div><small>'+(days===null?"Defina a data da prova":days===0?"É hoje":days===1?"dia restante":"dias restantes")+'</small></div></div><div class="grid g2" style="margin-top:16px"><div class="card"><div class="kpis"><div><div class="eyebrow">Conteúdo</div><div class="kpi-big">'+pct(overall,topics)+'%</div><small class="muted">'+overall+' de '+topics+' tópicos marcados</small></div><button class="btn primary" data-go="edital">Abrir edital</button></div><div class="progress" style="margin-top:14px"><i style="width:'+pct(overall,topics)+'%"></i></div></div><div class="card"><div class="kpis"><div><div class="eyebrow">Registros</div><div class="kpi-big">'+db.records.length+'</div><small class="muted">aulas/blocos registrados</small></div><button class="btn" data-go="registro">Ver planilha</button></div></div></div><div class="grid g2" style="margin-top:16px"><div class="card"><h3>Distribuição por disciplina</h3>'+ranking.slice(0,8).map(x=>'<div class="bar-row"><b>'+esc(x.s.name)+'</b><div class="bar"><i style="width:'+Math.min(100,x.m/Math.max(week,1)*100)+'%"></i></div><span class="muted">'+fmtMin(x.m)+'</span></div>').join("")+'</div><div class="card"><h3>Atalhos</h3><div class="grid" style="margin-top:12px"><button class="btn primary" data-go="registro">＋ Registrar estudo manualmente</button><button class="btn" data-go="plano">Ver plano por peso</button><button class="btn" data-go="cronograma">Ver semana de estudos</button><button class="btn" data-go="config">Definir data da prova e metas</button></div></div></div>';c.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{view=b.dataset.go;render()})}
-function registro(c){const rows=db.records.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.start.localeCompare(a.start));c.innerHTML='<div class="eyebrow">Planilha</div><h1 class="page-title">Registro de estudos</h1><p class="sub">Cada linha representa uma sessão de estudo líquido. Edite ou exclua quando quiser.</p><div class="card" style="margin-bottom:16px"><div class="form-grid"><div class="field"><label>Data</label><input id="r-date" type="date" value="'+dayKey()+'"></div><div class="field"><label>Disciplina</label><select id="r-sub">'+D.subjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("")+'</select></div><div class="field"><label>Tempo líquido (min)</label><input id="r-min" type="number" min="1" value="60"></div><div class="field"><label>Início</label><input id="r-start" type="time"></div><div class="field"><label>Fim</label><input id="r-end" type="time"></div><div class="field"><label>Tipo</label><select id="r-type"><option>Aula</option><option>Teoria</option><option>Questões</option><option>Revisão</option><option>Lei seca</option><option>Simulado</option></select></div><div class="field" style="grid-column:1/-1"><label>Conteúdo estudado</label><textarea id="r-content" placeholder="Ex.: CTB — infrações, penalidades e medidas administrativas."></textarea></div><div class="field" style="grid-column:1/-1"><label>Continuar a partir de</label><input id="r-next" placeholder="Ex.: continuar em processo administrativo de trânsito, arts. ..."></div></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn primary" id="add-record">Adicionar registro</button><button class="btn" id="export-csv">Exportar CSV</button><button class="btn" id="backup">Backup JSON</button></div></div><div class="table-wrap"><table class="sheet"><thead><tr><th>Data</th><th>Início</th><th>Fim</th><th>Tempo líquido</th><th>Disciplina</th><th>Tipo</th><th>Conteúdo estudado</th><th>Continuar de</th><th>Ações</th></tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr><td>'+r.date+'</td><td>'+esc(r.start||"—")+'</td><td>'+esc(r.end||"—")+'</td><td class="time">'+fmtStudyTime(r)+'</td><td><b>'+esc(subject(r.s)?.name||r.s)+'</b></td><td>'+esc(r.type||"Aula")+'</td><td>'+esc(r.content||"")+'</td><td>'+esc(r.next||"")+'</td><td class="actions"><button class="btn small" data-edit="'+r.id+'">Editar</button> <button class="btn small danger" data-del="'+r.id+'">Excluir</button></td></tr>').join(""):'<tr><td colspan="9"><div class="empty">Nenhum estudo registrado ainda.</div></td></tr>')+'</tbody></table></div>';$("#add-record").onclick=()=>{const r={id:crypto.randomUUID(),date:$("#r-date").value,s:$("#r-sub").value,minutes:Number($("#r-min").value),start:$("#r-start").value,end:$("#r-end").value,type:$("#r-type").value,content:$("#r-content").value.trim(),next:$("#r-next").value.trim()};if(!r.date||!r.minutes)return alert("Informe data e tempo líquido.");db.records.push(r);save();toast("Estudo registrado.");};$("#export-csv").onclick=exportCSV;$("#backup").onclick=backup; c.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Excluir este registro?")){db.records=db.records.filter(r=>r.id!==b.dataset.del);save();toast("Registro excluído.")}});c.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editRecord(b.dataset.edit))}
-function editRecord(id){const r=db.records.find(x=>x.id===id);if(!r)return;const sec=Number(r.seconds)!=null?Number(r.seconds):Math.round((Number(r.minutes)||0)*60);const b=document.createElement("div");b.className="modal-backdrop";b.innerHTML=`<div class="modal"><div class="modal-head"><h3>Editar registro de estudo</h3><button class="btn" id="e-close">Fechar</button></div><div class="form-grid"><div class="field"><label>Data</label><input id="e-date" type="date" value="${esc(r.date)}"></div><div class="field"><label>Disciplina</label><select id="e-sub">${D.subjects.map(s=>'<option value="'+s.id+'" '+(s.id===r.s?"selected":"")+'>'+esc(s.name)+'</option>').join("")}</select></div><div class="field"><label>Tempo líquido (segundos)</label><input id="e-sec" type="number" min="1" value="${sec}"></div><div class="field"><label>Início</label><input id="e-start" type="time" value="${esc(r.start||"")}"></div><div class="field"><label>Fim</label><input id="e-end" type="time" value="${esc(r.end||"")}"></div><div class="field"><label>Tipo</label><select id="e-type"><option>Aula</option><option>Teoria</option><option>Questões</option><option>Revisão</option><option>Lei seca</option><option>Simulado</option></select></div><div class="field" style="grid-column:1/-1"><label>Conteúdo estudado</label><textarea id="e-content">${esc(r.content||"")}</textarea></div><div class="field" style="grid-column:1/-1"><label>Continuar a partir de</label><input id="e-next" value="${esc(r.next||"")}"></div></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" id="e-cancel">Cancelar</button><button class="btn primary" id="e-save">Salvar alterações</button></div></div>`;document.body.appendChild(b);$("#e-type").value=r.type||"Aula";const close=()=>b.remove();$("#e-close").onclick=$("#e-cancel").onclick=close;$("#e-save").onclick=()=>{const seconds=Math.max(1,Number($("#e-sec").value)||0);if(!$("#e-date").value||!seconds)return alert("Informe a data e um tempo válido.");Object.assign(r,{date:$("#e-date").value,s:$("#e-sub").value,seconds,minutes:seconds/60,start:$("#e-start").value,end:$("#e-end").value,type:$("#e-type").value,content:$("#e-content").value.trim(),next:$("#e-next").value.trim()});save();close();toast("Registro atualizado.")}}
-function exportCSV(){const head=["Data","Disciplina","Tempo líquido (min)","Início","Fim","Tipo","Conteúdo","Continuar de"];const lines=[head,...db.records.map(r=>[r.date,subject(r.s)?.name||r.s,r.minutes,r.start||"",r.end||"",r.type||"",r.content||"",r.next||""])].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";"));const blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="prf-juca-registro-estudos.csv";a.click();URL.revokeObjectURL(a.href)}
-function backup(){const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="prf-juca-backup.json";a.click();URL.revokeObjectURL(a.href)}
-function plano(c){const total=db.settings.weeklyGoal;const sum=D.subjects.reduce((a,s)=>a+s.strategicWeight,0);const rows=D.subjects.slice().sort((a,b)=>b.strategicWeight-a.strategicWeight).map(s=>{const mins=Math.round(total*s.strategicWeight/sum/5)*5;const actual=totalFor(r=>r.s===s.id);const done=topicDone(s),all=s.topics.length;return '<div class="plan-row"><div class="plan-name"><b>'+esc(s.name)+'</b><small>Bloco '+s.block+' · '+(s.optional?"opcional · ":"")+'peso estratégico '+s.strategicWeight+'</small></div><strong>'+mins+' min</strong><span>'+fmtMin(actual)+'</span><span>'+done+'/'+all+'</span><div><div class="topic-progress"><i style="width:'+pct(done,all)+'%"></i></div><small class="muted">'+pct(done,all)+'% do conteúdo marcado</small></div></div>'});c.innerHTML='<div class="eyebrow">Distribuição automática</div><h1 class="page-title">Plano de estudos</h1><p class="sub">Horas semanais distribuídas pelo peso estratégico das disciplinas e ajustadas pelo seu registro real.</p><div class="notice">O edital oficial informa 120 itens: Bloco I com 55, Bloco II com 30 e Bloco III com 35. Ele não atribui um peso individual oficial para cada disciplina. Por isso, o PRF JUCA usa pesos estratégicos iniciais, editáveis futuramente, para montar a distribuição.</div><div class="card" style="margin-top:16px"><div class="kpis"><div><b>Meta semanal</b><div class="kpi-big">'+fmtMin(total)+'</div></div><div><b>Trânsito</b><div class="kpi-big">peso 10</div></div><div><b>Português</b><div class="kpi-big">peso 8</div></div></div></div><div class="card" style="margin-top:16px"><div class="plan-row" style="font-weight:800;border-top:0"><span>Disciplina</span><span>Meta</span><span>Real</span><span>Tópicos</span><span>Progresso</span></div>'+rows.join("")+'</div>'}
-function cronograma(c){const ordered=D.subjects.slice().sort((a,b)=>b.strategicWeight-a.strategicWeight);const today=new Date();const monday=new Date(today);monday.setDate(today.getDate()-((today.getDay()+6)%7));const days=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];const total=db.settings.weeklyGoal;const blocks=ordered.slice(0,7);c.innerHTML='<div class="eyebrow">Semana</div><h1 class="page-title">Cronograma semanal</h1><p class="sub">O cronograma usa as disciplinas com maior peso estratégico e a sua meta semanal.</p><div class="week-grid">'+days.map((day,i)=>{const d=new Date(monday);d.setDate(monday.getDate()+i);const s=blocks[i%blocks.length],mins=Math.round(total*s.strategicWeight/ordered.slice(0,7).reduce((a,x)=>a+x.strategicWeight,0)/5)*5;return '<div class="card day-card"><span class="badge">'+day+'</span><small>'+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+'</small><h4>'+esc(s.name)+'</h4><div class="day-block"><b>'+mins+' min</b><span>Teoria + conteúdo</span></div><div class="day-block"><b>Questões</b><span>C/E após a teoria</span></div><div class="day-block"><b>Revisão</b><span>Retomar erros e pontos fracos</span></div></div>'}).join("")+'</div><div class="card" style="margin-top:16px"><h3>Regra do ciclo</h3><p class="sub">Conteúdo → questões → correção → registro do que foi estudado → próximo ponto. O cronômetro líquido é o registro principal.</p></div>'}
-function edital(c){c.innerHTML='<div class="eyebrow">Base oficial</div><h1 class="page-title">Conteúdo do edital</h1><p class="sub">'+D.edital+' · '+D.banca+' · '+D.prova.itens+' itens · '+D.prova.modelo+'</p><div class="notice">Fonte: edital oficial PRF 2021 e edital verticalizado publicado pela PRF. O último concurso para Policial Rodoviário Federal disponível nas páginas oficiais consultadas é o de 2021.</div><div style="margin-top:16px">'+D.subjects.map(s=>{const done=topicDone(s);return '<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:850">'+esc(s.name)+' <span class="badge">Bloco '+s.block+' · '+done+'/'+s.topics.length+'</span></summary><div style="margin-top:14px">'+s.topics.map((t,i)=>'<label style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:flex-start"><input type="checkbox" data-topic="'+s.id+'_'+i+'" '+(db.topics[s.id+"_"+i]?"checked":"")+'><span><b>'+String(i+1).padStart(2,"0")+'</b> '+esc(t)+'</span></label>').join("")+'</div></details>'}).join("")+'</div>';c.querySelectorAll("[data-topic]").forEach(x=>x.onchange=()=>{db.topics[x.dataset.topic]=x.checked;save();})}
-function config(c){c.innerHTML='<div class="eyebrow">Preferências</div><h1 class="page-title">Configurações</h1><p class="sub">Defina a data da prova e as metas que alimentam o dashboard e o plano.</p><div class="card"><div class="form-grid"><div class="field"><label>Data da prova</label><input id="cfg-exam" type="date" value="'+db.settings.examDate+'"></div><div class="field"><label>Meta diária (min)</label><input id="cfg-day" type="number" min="0" value="'+db.settings.dailyGoal+'"></div><div class="field"><label>Meta semanal (min)</label><input id="cfg-week" type="number" min="0" value="'+db.settings.weeklyGoal+'"></div><div class="field"><label>Meta mensal (min)</label><input id="cfg-month" type="number" min="0" value="'+db.settings.monthlyGoal+'"></div></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" id="save-config">Salvar configurações</button><button class="btn danger" id="reset">Apagar todos os registros</button></div></div><div class="card" style="margin-top:16px"><h3>Base do concurso</h3><p class="sub">'+D.edital+' · '+D.banca+' · prova objetiva com 120 itens C/E, dividida em 55 no Bloco I, 30 no Bloco II e 35 no Bloco III.</p><a class="btn" href="https://www.gov.br/prf/pt-br/concurso-2021/etapa1/provas/edital-verticalizado-1.pdf" target="_blank" rel="noopener">Abrir edital verticalizado oficial</a></div>';$("#save-config").onclick=()=>{db.settings.examDate=$("#cfg-exam").value;db.settings.dailyGoal=Number($("#cfg-day").value)||0;db.settings.weeklyGoal=Number($("#cfg-week").value)||0;db.settings.monthlyGoal=Number($("#cfg-month").value)||0;save();toast("Configurações salvas.")};$("#reset").onclick=()=>{if(confirm("Apagar todos os registros de estudo e o histórico do cronômetro?")){db.records=[];save();toast("Registros apagados.")}}}
-function renderTimer(){const t=$("#timer");if(timer.minimized){t.innerHTML='<button type="button" class="timer-mini" id="timer-mini" title="Abrir cronômetro" aria-label="Abrir cronômetro"><span class="timer-mini-icon">◷</span><span class="timer-mini-time" id="timer-mini-time">'+fmtClock(timer.elapsed)+'</span></button>';$("#timer-mini").onclick=()=>{timer.minimized=false;renderTimer();updateTimerUI()};return}t.innerHTML='<div class="timer"><div class="timer-head"><div><b>CRONÔMETRO LÍQUIDO</b><small style="display:block">fica disponível em todas as abas</small></div><div class="timer-head-actions"><button type="button" class="timer-minimize" id="timer-minimize" title="Minimizar cronômetro" aria-label="Minimizar cronômetro">−</button><span class="badge">PRF</span></div></div><div class="timer-body"><select id="timer-sub" class="field input"><option value="">Selecione a disciplina</option>'+D.subjects.map(s=>'<option value="'+s.id+'" '+(timer.subject===s.id?"selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select><div class="timer-display '+(timer.running&&!timer.paused?"timer-running":"")+'" id="timer-display">'+fmtClock(timer.elapsed)+'</div><div class="timer-controls">'+(!timer.running?'<button type="button" class="btn primary" id="timer-start">Iniciar</button>':timer.paused?'<button type="button" class="btn primary" id="timer-resume">Continuar</button>':'<button type="button" class="btn" id="timer-pause">Pausar</button>')+(timer.running?'<button type="button" class="btn primary" id="timer-stop">Finalizar</button>':'')+'<button type="button" class="btn" id="timer-reset">Zerar</button></div><div class="timer-min">Ao finalizar, o tempo líquido será salvo e você preencherá o conteúdo estudado.</div></div></div>';$("#timer-sub").onchange=e=>timer.subject=e.target.value;$("#timer-minimize").onclick=()=>{timer.minimized=true;renderTimer();updateTimerUI()};$("#timer-start")?.addEventListener("click",startTimer);$("#timer-resume")?.addEventListener("click",resumeTimer);$("#timer-pause")?.addEventListener("click",pauseTimer);$("#timer-stop")?.addEventListener("click",stopTimer);$("#timer-reset").onclick=resetTimer}
-function updateTimerUI(){const el=$("#timer-display");if(el)el.textContent=fmtClock(timer.elapsed);const mini=$("#timer-mini-time");if(mini)mini.textContent=fmtClock(timer.elapsed)}
-function resetTimer(){clearInterval(timer.interval);timer.interval=null;timer.running=false;timer.paused=false;timer.startedAt=null;timer.elapsed=0;renderTimer();updateTimerUI()}
-function updateTimerUI(){const el=$("#timer-display");if(el)el.textContent=fmtClock(timer.elapsed)}
-function startTimer(){if(!timer.subject)return alert("Selecione a disciplina.");timer.running=true;timer.paused=false;timer.startedAt=Date.now()-timer.elapsed*1000;clearInterval(timer.interval);timer.interval=setInterval(()=>{if(timer.running&&!timer.paused){timer.elapsed=Math.floor((Date.now()-timer.startedAt)/1000);updateTimerUI()}},1000);renderTimer()}
-function resumeTimer(){timer.paused=false;timer.startedAt=Date.now()-timer.elapsed*1000;timer.interval=setInterval(()=>{if(timer.running&&!timer.paused){timer.elapsed=Math.floor((Date.now()-timer.startedAt)/1000);updateTimerUI()}},1000);renderTimer()}
-function pauseTimer(){timer.elapsed=Math.floor((Date.now()-timer.startedAt)/1000);timer.paused=true;clearInterval(timer.interval);renderTimer()}
-function stopTimer(){if(!timer.subject)return;timer.elapsed=timer.running&&!timer.paused?Math.floor((Date.now()-timer.startedAt)/1000):timer.elapsed;clearInterval(timer.interval);timer.interval=null;timer.running=false;timer.paused=false;if(timer.elapsed<1){timer.elapsed=0;renderTimer();return alert("Registre pelo menos 1 segundo de estudo.")}openTimerModal(timer.elapsed)}
-function openTimerModal(seconds){const b=document.createElement("div");b.className="modal-backdrop";b.innerHTML=`<div class="modal"><div class="modal-head"><h3>Registrar sessão de estudo</h3><button class="btn" id="m-close">Fechar</button></div><div class="form-grid"><div class="field"><label>Data</label><input id="m-date" type="date" value="${dayKey()}"></div><div class="field"><label>Disciplina</label><select id="m-sub">${D.subjects.map(s=>'<option value="'+s.id+'" '+(s.id===timer.subject?"selected":"")+'>'+esc(s.name)+'</option>').join("")}</select></div><div class="field"><label>Tempo líquido (segundos)</label><input id="m-sec" type="number" min="1" value="${seconds}"></div><div class="field"><label>Tipo</label><select id="m-type"><option>Aula</option><option>Teoria</option><option>Questões</option><option>Revisão</option><option>Lei seca</option><option>Simulado</option></select></div><div class="field" style="grid-column:1/-1"><label>Conteúdo estudado</label><textarea id="m-content" placeholder="O que foi estudado nesta sessão?"></textarea></div><div class="field" style="grid-column:1/-1"><label>Continuar a partir de</label><input id="m-next" placeholder="Qual é o próximo assunto?"></div></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" id="m-cancel">Descartar</button><button class="btn primary" id="m-save">Salvar registro</button></div></div>`;document.body.appendChild(b);const close=()=>{b.remove();timer.elapsed=0;renderTimer()};$("#m-close").onclick=$("#m-cancel").onclick=close;$("#m-save").onclick=()=>{const seconds=Math.max(1,Number($("#m-sec").value)||0);if(!seconds)return alert("Informe um tempo válido.");db.records.push({id:crypto.randomUUID(),date:$("#m-date").value,s:$("#m-sub").value,seconds,minutes:seconds/60,start:"",end:"",type:$("#m-type").value,content:$("#m-content").value.trim(),next:$("#m-next").value.trim()});timer.elapsed=0;save();close();toast("Sessão registrada no estudo líquido.")}}function toast(msg){const x=document.createElement("div");x.textContent=msg;x.style.cssText="position:fixed;left:50%;bottom:25px;transform:translateX(-50%);background:#0b1f3a;color:#fff;padding:11px 16px;border-radius:9px;z-index:500;box-shadow:0 10px 30px #0003";document.body.appendChild(x);setTimeout(()=>x.remove(),2200)}
-render();
+(() => {
+  "use strict";
+  const D = window.PRF_EDITAL;
+  const KEY = "prfJucaStudyV4";
+  const $ = (s, r=document) => r.querySelector(s);
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+  const defaults = { examDate:"", dailyGoal:120, weeklyGoal:1200, monthlyGoal:4800 };
+  let state = load();
+  let view = "dashboard";
+  let timer = loadTimer();
+
+  function load(){
+    try {
+      const old = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (old && old.settings && Array.isArray(old.records)) return old;
+    } catch(e){}
+    return { settings:{...defaults}, records:[], topics:{}, overrides:{} };
+  }
+  function persist(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+  function loadTimer(){
+    try { return JSON.parse(localStorage.getItem(KEY+":timer")) || {running:false,paused:false,subject:"",startedAt:0,elapsed:0}; }
+    catch(e){ return {running:false,paused:false,subject:"",startedAt:0,elapsed:0}; }
+  }
+  function persistTimer(){ localStorage.setItem(KEY+":timer", JSON.stringify({...timer, interval:undefined})); }
+  function today(){ return new Date().toISOString().slice(0,10); }
+  function month(){ return today().slice(0,7); }
+  function fmtMin(min){
+    min = Math.max(0, Number(min)||0);
+    const h=Math.floor(min/60), m=Math.round(min%60);
+    return h+"h "+String(m).padStart(2,"0")+"min";
+  }
+  function fmtSec(sec){
+    sec=Math.max(0,Math.floor(sec||0));
+    return String(Math.floor(sec/3600)).padStart(2,"0")+":"+String(Math.floor(sec%3600/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");
+  }
+  function recSec(r){ return Number.isFinite(Number(r.seconds)) ? Number(r.seconds) : Math.round((Number(r.minutes)||0)*60); }
+  function total(filter){ return state.records.reduce((a,r)=>a+(filter(r)?recSec(r):0),0); }
+  function subj(id){ return D.subjects.find(s=>s.id===id); }
+  function topicDone(s){ return s.topics.filter((_,i)=>state.topics[s.id+"_"+i]).length; }
+  function pct(a,b){ return b ? Math.round(a/b*100) : 0; }
+  function dateLabel(d){ return d ? new Date(d+"T12:00:00").toLocaleDateString("pt-BR") : "—"; }
+  function examDays(){
+    if(!state.settings.examDate) return null;
+    const a=new Date(); a.setHours(0,0,0,0);
+    const b=new Date(state.settings.examDate+"T00:00:00");
+    return Math.ceil((b-a)/86400000);
+  }
+  function weekStart(){
+    const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d;
+  }
+  function isThisWeek(date){
+    const d=new Date(date+"T12:00:00"), s=weekStart(), e=new Date(s); e.setDate(s.getDate()+7); return d>=s&&d<e;
+  }
+  function nav(){
+    return [
+      ["dashboard","Dashboard","⌂"],["registro","Registros","▤"],["plano","Plano de estudos","◈"],
+      ["cronograma","Cronograma","◷"],["edital","Edital verticalizado","☷"],["config","Configurações","⚙"]
+    ];
+  }
+  function shell(){
+    $("#app").innerHTML =
+      '<div class="app-shell">'+
+        '<aside class="sidebar">'+
+          '<div class="brand">'+
+            '<img src="/assets/juca-mentor.webp" alt="Juca Mentor" class="brand-logo" onerror="this.style.display=\\'none\\'">'+
+            '<div><b>PRF JUCA</b><span>Juca Mentor</span><small>Registro de Estudos</small></div>'+
+          '</div>'+
+          '<nav class="nav">'+nav().map(n=>'<button class="'+(view===n[0]?'active':'')+'" data-nav="'+n[0]+'"><i>'+n[2]+'</i><span>'+n[1]+'</span></button>').join("")+'</nav>'+
+          '<div class="sidebar-footer"><span class="status-dot"></span> Dados salvos neste dispositivo</div>'+
+        '</aside>'+
+        '<main class="main">'+
+          '<header class="topbar"><div><span class="top-kicker">PREPARAÇÃO PRF</span><strong>Juca Mentor</strong><small>'+D.edital.replace("Edital Concurso ","")+'</small></div><div class="top-actions"><button class="ghost" data-nav="config">⚙ Metas</button><button class="primary top-timer" data-action="timer-open">◷ Cronômetro</button></div></header>'+
+          '<section id="content"></section>'+
+        '</main>'+
+      '</div>'+
+      '<div id="timer-root"></div>';
+  }
+  function render(){
+    shell();
+    document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render();});
+    const fn={dashboard,registro,plano,cronograma,edital,config}[view]||dashboard;
+    fn($("#content"));
+    renderTimer();
+  }
+  function cardStat(label,value,meta,progress){
+    return '<div class="stat-card"><span>'+label+'</span><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+Math.min(100,progress||0)+'%"></i></div></div>';
+  }
+  function dashboard(c){
+    const day=total(r=>r.date===today()), wk=total(r=>isThisWeek(r.date)), mo=total(r=>r.date.slice(0,7)===month());
+    const days=examDays(), done=D.subjects.reduce((a,s)=>a+topicDone(s),0), all=D.subjects.reduce((a,s)=>a+s.topics.length,0);
+    const by=D.subjects.map(s=>({s,sec:total(r=>r.s===s.id)})).sort((a,b)=>b.sec-a.sec);
+    c.innerHTML =
+      '<div class="hero">'+
+        '<div><span class="eyebrow light">CONTROLE DE APROVAÇÃO</span><h1>Estude. Registre. Evolua.</h1><p>Uma central profissional para controlar o tempo líquido, acompanhar o edital e manter o ritmo até a prova.</p><div class="hero-actions"><button class="primary" data-nav="registro">+ Registrar estudo</button><button class="outline" data-nav="plano">Ver plano por peso</button></div></div>'+
+        '<div class="hero-mentor"><img src="/assets/juca-mentor.webp" alt="Juca Mentor" onerror="this.style.display=\\'none\\'"><span>JUCA MENTOR</span></div>'+
+      '</div>'+
+      '<div class="stats-grid">'+
+        cardStat("Hoje",fmtMin(day),"Meta diária: "+fmtMin(state.settings.dailyGoal),state.settings.dailyGoal?day/60/state.settings.dailyGoal*100:0)+
+        cardStat("Esta semana",fmtMin(wk),"Meta semanal: "+fmtMin(state.settings.weeklyGoal),state.settings.weeklyGoal?wk/60/state.settings.weeklyGoal*100:0)+
+        cardStat("Este mês",fmtMin(mo),"Meta mensal: "+fmtMin(state.settings.monthlyGoal),state.settings.monthlyGoal?mo/60/state.settings.monthlyGoal*100:0)+
+        '<div class="stat-card exam"><span>Contagem para a prova</span><strong>'+(days===null?'—':days<0?'0':days)+'</strong><small>'+(days===null?'Defina a data em Configurações':days===0?'É hoje!':days===1?'dia restante':'dias restantes')+'</small><button class="link-btn" data-nav="config">Definir data →</button></div>'+
+      '</div>'+
+      '<div class="content-grid">'+
+        '<div class="panel"><div class="panel-head"><div><span class="section-kicker">EDITAL</span><h2>Progresso do conteúdo</h2></div><b>'+pct(done,all)+'%</b></div><div class="big-meter"><i style="width:'+pct(done,all)+'%"></i></div><div class="panel-foot"><span>'+done+' de '+all+' tópicos concluídos</span><button class="link-btn" data-nav="edital">Abrir edital →</button></div></div>'+
+        '<div class="panel"><div class="panel-head"><div><span class="section-kicker">REGISTROS</span><h2>Atividade recente</h2></div><button class="link-btn" data-nav="registro">Ver planilha →</button></div>'+
+          (state.records.length?'<div class="recent-list">'+state.records.slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,4).map(r=>'<div><span class="recent-date">'+dateLabel(r.date)+'</span><strong>'+esc(subj(r.s)?.name||r.s)+'</strong><b>'+fmtMin(recSec(r)/60)+'</b></div>').join("")+'</div>':'<div class="empty">Nenhum estudo registrado ainda.</div>')+
+        '</div>'+
+      '</div>'+
+      '<div class="panel"><div class="panel-head"><div><span class="section-kicker">DISTRIBUIÇÃO</span><h2>Tempo por disciplina</h2></div><button class="link-btn" data-nav="cronograma">Ver cronograma →</button></div><div class="subject-bars">'+by.slice(0,8).map(x=>'<div class="bar-item"><div><span>'+esc(x.s.name)+'</span><b>'+fmtMin(x.sec/60)+'</b></div><div class="bar"><i style="width:'+Math.min(100,x.sec/(Math.max(1,by[0].sec))*100)+'%"></i></div></div>').join("")+'</div></div>';
+    bindNavInside(c);
+  }
+  function registro(c){
+    const rows=state.records.slice().sort((a,b)=>(b.date+a.createdAt)-(a.date+b.createdAt));
+    c.innerHTML =
+      '<div class="page-head"><div><span class="eyebrow">PLANILHA DE ESTUDOS</span><h1>Registro de estudos</h1><p>Registre o estudo líquido com data, disciplina, conteúdo e ponto de continuidade.</p></div><div class="page-actions"><button class="ghost" data-action="export">Exportar CSV</button><button class="ghost" data-action="backup">Backup JSON</button></div></div>'+
+      '<div class="panel form-panel"><div class="form-grid">'+
+        field("Data","<input id=\"r-date\" type=\"date\" value=\""+today()+"\">")+
+        field("Disciplina","<select id=\"r-sub\">"+D.subjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("")+"</select>")+
+        field("Tempo líquido","<input id=\"r-min\" type=\"number\" min=\"0\" step=\"0.01\" value=\"60\"><small>aceita minutos e segundos, inclusive abaixo de 1 minuto</small>")+
+        field("Início","<input id=\"r-start\" type=\"time\">")+
+        field("Fim","<input id=\"r-end\" type=\"time\">")+
+        field("Tipo","<select id=\"r-type\"><option>Aula</option><option>Teoria</option><option>Questões</option><option>Revisão</option><option>Lei seca</option><option>Simulado</option></select>")+
+        fieldFull("Conteúdo estudado","<textarea id=\"r-content\" placeholder=\"Ex.: CTB — infrações, penalidades e medidas administrativas.\"></textarea>")+
+        fieldFull("Continuar a partir de","<input id=\"r-next\" placeholder=\"Ex.: continuar em processo administrativo de trânsito...\"><div class=\"form-actions\"><button class=\"primary\" data-action=\"add-record\">Adicionar registro</button></div>")+
+      '</div></div>'+
+      '<div class="panel"><div class="panel-head"><div><span class="section-kicker">HISTÓRICO</span><h2>Seus registros</h2></div><span class="count-badge">'+rows.length+' registros</span></div>'+
+      '<div class="table-wrap"><table class="sheet"><thead><tr><th>Data</th><th>Disciplina</th><th>Tempo líquido</th><th>Tipo</th><th>Conteúdo estudado</th><th>Continuar de</th><th>Ações</th></tr></thead><tbody>'+
+      (rows.length?rows.map(r=>'<tr><td>'+dateLabel(r.date)+'</td><td><b>'+esc(subj(r.s)?.name||r.s)+'</b></td><td class="time">'+fmtMin(recSec(r)/60)+'</td><td>'+esc(r.type||"Aula")+'</td><td>'+esc(r.content||"—")+'</td><td>'+esc(r.next||"—")+'</td><td class="actions"><button class="small-btn" data-edit="'+r.id+'">Editar</button><button class="small-btn danger" data-delete="'+r.id+'">Excluir</button></td></tr>').join(""):'<tr><td colspan="7" class="empty">Nenhum registro. Use o formulário acima ou o cronômetro.</td></tr>')+
+      '</tbody></table></div></div>';
+    bindRecordActions(c);
+  }
+  function field(label,html){return '<div class="field"><label>'+label+'</label>'+html+'</div>'}
+  function fieldFull(label,html){return '<div class="field full"><label>'+label+'</label>'+html+'</div>'}
+  function bindRecordActions(c){
+    c.querySelector('[data-action="add-record"]').onclick=addRecord;
+    c.querySelector('[data-action="export"]').onclick=exportCSV;
+    c.querySelector('[data-action="backup"]').onclick=backup;
+    c.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editRecord(b.dataset.edit));
+    c.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteRecord(b.dataset.delete));
+  }
+  function addRecord(){
+    const min=Math.max(0,Number($("#r-min").value)||0);
+    const r={id:uid(),date:$("#r-date").value,s:$("#r-sub").value,seconds:Math.round(min*60),start:$("#r-start").value,end:$("#r-end").value,type:$("#r-type").value,content:$("#r-content").value.trim(),next:$("#r-next").value.trim(),createdAt:Date.now()};
+    if(!r.date){alert("Informe a data.");return}
+    state.records.push(r); persist(); render(); toast("Estudo registrado.");
+  }
+  function editRecord(id){
+    const r=state.records.find(x=>x.id===id); if(!r)return;
+    const modal=document.createElement("div"); modal.className="modal-backdrop";
+    modal.innerHTML='<div class="modal"><div class="modal-head"><div><span class="section-kicker">EDIÇÃO</span><h2>Editar registro</h2></div><button class="icon-btn" data-close>×</button></div><div class="form-grid">'+
+      field("Data","<input id=\"e-date\" type=\"date\" value=\""+esc(r.date)+"\">")+
+      field("Disciplina","<select id=\"e-sub\">"+D.subjects.map(s=>'<option value="'+s.id+'" '+(s.id===r.s?'selected':'')+'>'+esc(s.name)+'</option>').join("")+"</select>")+
+      field("Tempo líquido (min)","<input id=\"e-min\" type=\"number\" min=\"0\" step=\"0.01\" value=\""+(recSec(r)/60)+"\">")+
+      field("Início","<input id=\"e-start\" type=\"time\" value=\""+esc(r.start||"")+"\">")+
+      field("Fim","<input id=\"e-end\" type=\"time\" value=\""+esc(r.end||"")+"\">")+
+      field("Tipo","<select id=\"e-type\"><option>Aula</option><option>Teoria</option><option>Questões</option><option>Revisão</option><option>Lei seca</option><option>Simulado</option></select>")+
+      fieldFull("Conteúdo estudado","<textarea id=\"e-content\">"+esc(r.content||"")+"</textarea>")+
+      fieldFull("Continuar a partir de","<input id=\"e-next\" value=\""+esc(r.next||"")+"\">")+
+      '</div><div class="modal-actions"><button class="ghost" data-close>Cancelar</button><button class="primary" data-save>Salvar alterações</button></div></div>';
+    document.body.appendChild(modal); $("#e-type").value=r.type||"Aula";
+    modal.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>modal.remove());
+    modal.querySelector("[data-save]").onclick=()=>{Object.assign(r,{date:$("#e-date").value,s:$("#e-sub").value,seconds:Math.round(Math.max(0,Number($("#e-min").value)||0)*60),start:$("#e-start").value,end:$("#e-end").value,type:$("#e-type").value,content:$("#e-content").value.trim(),next:$("#e-next").value.trim()});persist();modal.remove();render();toast("Registro atualizado.");};
+  }
+  function deleteRecord(id){
+    if(!confirm("Excluir este registro?"))return;
+    state.records=state.records.filter(r=>r.id!==id);persist();render();toast("Registro excluído.");
+  }
+  function plano(c){
+    const sum=D.subjects.reduce((a,s)=>a+s.strategicWeight,0), goal=state.settings.weeklyGoal;
+    const rows=D.subjects.slice().sort((a,b)=>b.strategicWeight-a.strategicWeight).map(s=>{
+      const target=Math.round(goal*s.strategicWeight/sum/5)*5, real=total(r=>r.s===s.id), done=topicDone(s);
+      return '<div class="plan-row"><div><b>'+esc(s.name)+'</b><small>Bloco '+s.block+' · peso estratégico '+s.strategicWeight+(s.optional?' · opcional':'')+'</small></div><strong>'+fmtMin(target)+'</strong><span>'+fmtMin(real/60)+'</span><span>'+done+'/'+s.topics.length+'</span><div class="mini-progress"><i style="width:'+pct(done,s.topics.length)+'%"></i></div></div>';
+    }).join("");
+    c.innerHTML='<div class="page-head"><div><span class="eyebrow">DISTRIBUIÇÃO POR PESO</span><h1>Plano de estudos</h1><p>O tempo semanal é distribuído automaticamente pelos pesos estratégicos cadastrados.</p></div></div><div class="notice">O edital de 2021 define os blocos e o número de itens, mas não atribui peso individual oficial por disciplina. Os pesos abaixo são estratégicos para organizar sua rotina e podem ser ajustados no código futuramente.</div><div class="panel plan-panel"><div class="plan-summary"><div><span>Meta semanal</span><b>'+fmtMin(goal/60)+'</b></div><div><span>Maior prioridade</span><b>Legislação de Trânsito</b></div><div><span>Disciplinas</span><b>'+D.subjects.length+'</b></div></div><div class="plan-table"><div class="plan-row plan-header"><span>Disciplina</span><span>Meta</span><span>Real</span><span>Tópicos</span><span>Conteúdo</span></div>'+rows+'</div></div>';
+  }
+  function cronograma(c){
+    const ordered=D.subjects.slice().sort((a,b)=>b.strategicWeight-a.strategicWeight), days=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"], start=weekStart(), top=ordered.slice(0,7);
+    c.innerHTML='<div class="page-head"><div><span class="eyebrow">ROTINA SEMANAL</span><h1>Cronograma</h1><p>Uma semana objetiva: teoria, questões, correção e revisão.</p></div><button class="primary" data-action="timer-open">◷ Iniciar cronômetro</button></div><div class="week-grid">'+days.map((day,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const s=top[i%top.length], target=Math.round((state.settings.weeklyGoal*s.strategicWeight/top.reduce((a,x)=>a+x.strategicWeight,0))/5)*5;return '<article class="day-card '+(d.toISOString().slice(0,10)===today()?'today':'')+'"><div class="day-top"><span class="day-name">'+day+'</span>'+(d.toISOString().slice(0,10)===today()?'<em>HOJE</em>':'')+'</div><small>'+dateLabel(d.toISOString().slice(0,10))+'</small><h3>'+esc(s.name)+'</h3><div class="day-task"><b>'+target+' min</b><span>Teoria + lei seca</span></div><div class="day-task"><b>30–40 C/E</b><span>Questões e correção</span></div><div class="day-task"><b>D+1 / D+7</b><span>Revisão dos erros</span></div><button class="small-btn" data-action="timer-sub" data-sub="'+s.id+'">Estudar esta matéria</button></article>'}).join("")+'</div><div class="panel cycle"><span class="section-kicker">MÉTODO JUCA</span><h2>Teoria → Questões → Erros → Revisão</h2><p>O cronômetro registra somente o tempo líquido. O registro de aula guarda o conteúdo e o ponto exato para retomar no próximo estudo.</p></div>';
+    c.querySelectorAll("[data-action=\"timer-sub\"]").forEach(b=>b.onclick=()=>startTimer(b.dataset.sub));
+    c.querySelector('[data-action="timer-open"]').onclick=()=>openTimer();
+  }
+  function edital(c){
+    const all=D.subjects.reduce((a,s)=>a+s.topics.length,0), done=D.subjects.reduce((a,s)=>a+topicDone(s),0);
+    c.innerHTML='<div class="page-head"><div><span class="eyebrow">CONTEÚDO PROGRAMÁTICO</span><h1>Edital verticalizado</h1><p>'+D.edital+' · '+D.banca+' · '+D.prova.itens+' itens · '+D.prova.modelo+'</p></div><div class="count-badge">'+done+'/'+all+' tópicos</div></div><div class="edit-progress"><div><b>Progresso geral</b><span>'+pct(done,all)+'%</span></div><div class="big-meter"><i style="width:'+pct(done,all)+'%"></i></div></div><div class="subject-list">'+D.subjects.map(s=>'<details class="subject-block"><summary><div><b>'+esc(s.name)+'</b><small>Bloco '+s.block+' · peso estratégico '+s.strategicWeight+'</small></div><span>'+topicDone(s)+'/'+s.topics.length+'</span></summary><div class="topic-list">'+s.topics.map((t,i)=>{const k=s.id+"_"+i;return '<label><input type="checkbox" data-topic="'+k+'" '+(state.topics[k]?'checked':'')+'><span><b>'+String(i+1).padStart(2,"0")+'</b>'+esc(t)+'</span></label>'}).join("")+'</div></details>').join("")+'</div>';
+    c.querySelectorAll("[data-topic]").forEach(x=>x.onchange=()=>{state.topics[x.dataset.topic]=x.checked;persist();render();toast(x.checked?"Tópico concluído.":"Tópico reaberto.");});
+  }
+  function config(c){
+    c.innerHTML='<div class="page-head"><div><span class="eyebrow">PREFERÊNCIAS</span><h1>Configurações</h1><p>Defina a prova e suas metas. O dashboard e o plano usam estes valores.</p></div></div><div class="settings-grid"><div class="panel"><h2>Metas</h2><div class="form-grid">'+field("Data da prova","<input id=\"cfg-exam\" type=\"date\" value=\""+esc(state.settings.examDate)+"\">")+field("Meta diária (min)","<input id=\"cfg-day\" type=\"number\" min=\"0\" value=\""+state.settings.dailyGoal+"\">")+field("Meta semanal (min)","<input id=\"cfg-week\" type=\"number\" min=\"0\" value=\""+state.settings.weeklyGoal+"\">")+field("Meta mensal (min)","<input id=\"cfg-month\" type=\"number\" min=\"0\" value=\""+state.settings.monthlyGoal+"\">")+'</div><div class="form-actions"><button class="primary" data-action="save-settings">Salvar configurações</button></div></div><div class="panel"><h2>Sobre o sistema</h2><p class="sub">PRF JUCA foi desenhado como uma planilha de estudos profissional: tempo líquido, registros editáveis, metas, cronograma, edital verticalizado e indicadores.</p><div class="info-row"><span>Edital de referência</span><b>PRF 2021 · Cebraspe</b></div><div class="info-row"><span>Itens objetivos</span><b>120 · Certo/Errado</b></div><div class="info-row"><span>Dados</span><b>Salvos localmente no navegador</b></div></div></div>';
+    c.querySelector('[data-action="save-settings"]').onclick=()=>{state.settings.examDate=$("#cfg-exam").value;state.settings.dailyGoal=Number($("#cfg-day").value)||0;state.settings.weeklyGoal=Number($("#cfg-week").value)||0;state.settings.monthlyGoal=Number($("#cfg-month").value)||0;persist();render();toast("Configurações salvas.");};
+  }
+  function bindNavInside(c){c.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render();});}
+  function openTimer(){renderTimer();$("#timer-root .timer-panel")?.classList.remove("hidden");$("#timer-root .timer-mini")?.classList.add("hidden");}
+  function currentTimerSec(){
+    if(timer.running&&!timer.paused&&timer.startedAt) return timer.elapsed+Math.floor((Date.now()-timer.startedAt)/1000);
+    return timer.elapsed;
+  }
+  function startTimer(subjectId){
+    if(subjectId) timer.subject=subjectId;
+    if(!timer.subject){openTimer();return}
+    if(timer.running&&!timer.paused)return;
+    timer.running=true;timer.paused=false;timer.startedAt=Date.now();persistTimer();renderTimer();tick();
+  }
+  function pauseTimer(){
+    if(!timer.running)return;
+    timer.elapsed=currentTimerSec();timer.running=true;timer.paused=true;timer.startedAt=0;persistTimer();renderTimer();
+  }
+  function resetTimer(){
+    if(!confirm("Zerar o cronômetro atual? O tempo não será registrado."))return;
+    timer={running:false,paused:false,subject:"",startedAt:0,elapsed:0};persistTimer();renderTimer();
+  }
+  function finishTimer(){
+    const sec=currentTimerSec();
+    if(sec<=0){timer={running:false,paused:false,subject:"",startedAt:0,elapsed:0};persistTimer();renderTimer();toast("Cronômetro zerado.");return}
+    const modal=document.createElement("div");modal.className="modal-backdrop";
+    modal.innerHTML='<div class="modal"><div class="modal-head"><div><span class="section-kicker">REGISTRO DO CRONÔMETRO</span><h2>Salvar tempo líquido</h2></div><button class="icon-btn" data-close>×</button></div><div class="timer-save-summary"><strong>'+fmtSec(sec)+'</strong><span>'+esc(subj(timer.subject)?.name||"")+'</span></div><div class="form-grid">'+field("Data","<input id=\"t-date\" type=\"date\" value=\""+today()+"\">")+field("Tipo","<select id=\"t-type\"><option>Aula</option><option>Teoria</option><option>Questões</option><option>Revisão</option><option>Lei seca</option><option>Simulado</option></select>")+fieldFull("Conteúdo estudado","<textarea id=\"t-content\" placeholder=\"O que você estudou nesta sessão?\"></textarea>")+fieldFull("Continuar a partir de","<input id=\"t-next\" placeholder=\"Onde você deve retomar depois?\">")+'</div><div class="modal-actions"><button class="ghost" data-close>Cancelar</button><button class="primary" data-save-timer>Salvar estudo</button></div></div>';
+    document.body.appendChild(modal);
+    modal.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>modal.remove());
+    modal.querySelector("[data-save-timer]").onclick=()=>{state.records.push({id:uid(),date:$("#t-date").value,s:timer.subject,seconds:sec,type:$("#t-type").value,content:$("#t-content").value.trim(),next:$("#t-next").value.trim(),createdAt:Date.now()});persist();timer={running:false,paused:false,subject:"",startedAt:0,elapsed:0};persistTimer();modal.remove();render();toast("Tempo líquido registrado.");};
+  }
+  function renderTimer(){
+    const root=$("#timer-root");if(!root)return;
+    const sec=currentTimerSec(), running=timer.running&&!timer.paused;
+    root.innerHTML='<div class="timer-mini '+(timer.minimized?'':'hidden')+'" data-action="timer-open"><span>◷</span><b>'+fmtSec(sec)+'</b></div><aside class="timer-panel '+(timer.minimized?'hidden':'')+'"><div class="timer-head"><div><b>CRONÔMETRO LÍQUIDO</b><small>Disponível em todas as abas</small></div><div class="timer-head-actions"><button class="timer-icon" data-action="timer-min">−</button><span>PRF</span></div></div><div class="timer-body"><select id="timer-sub">'+D.subjects.map(s=>'<option value="'+s.id+'" '+(s.id===timer.subject?'selected':'')+'>'+esc(s.name)+'</option>').join("")+'</select><div class="timer-display '+(running?'running':'')+'">'+fmtSec(sec)+'</div><div class="timer-controls">'+
+      (running?'<button class="primary" data-action="timer-pause">Pausar</button>':'<button class="primary" data-action="timer-start">'+(timer.paused?'Continuar':'Iniciar')+'</button>')+
+      '<button class="ghost" data-action="timer-finish">Finalizar</button><button class="danger-btn" data-action="timer-reset">Zerar</button></div><small class="timer-help">Finalizar abre o registro. Qualquer duração, inclusive segundos, pode ser salva.</small></div></aside>';
+    root.querySelector("#timer-sub").onchange=e=>{timer.subject=e.target.value;persistTimer();};
+    root.querySelector('[data-action="timer-open"]').onclick=()=>{timer.minimized=false;renderTimer();};
+    root.querySelector('[data-action="timer-min"]').onclick=()=>{timer.minimized=true;persistTimer();renderTimer();};
+    root.querySelector('[data-action="timer-start"]').onclick=()=>startTimer();
+    root.querySelector('[data-action="timer-pause"]').onclick=pauseTimer;
+    root.querySelector('[data-action="timer-finish"]').onclick=finishTimer;
+    root.querySelector('[data-action="timer-reset"]').onclick=resetTimer;
+  }
+  function tick(){
+    if(timer.running&&!timer.paused){renderTimer();setTimeout(tick,1000);}
+  }
+  function toast(msg){
+    const x=document.createElement("div");x.className="toast";x.textContent=msg;document.body.appendChild(x);setTimeout(()=>x.remove(),2200);
+  }
+  function exportCSV(){
+    const head=["Data","Disciplina","Tempo líquido (min)","Início","Fim","Tipo","Conteúdo estudado","Continuar de"];
+    const rows=state.records.map(r=>[r.date,subj(r.s)?.name||r.s,(recSec(r)/60).toFixed(2),r.start||"",r.end||"",r.type||"",r.content||"",r.next||""]);
+    const csv=[head,...rows].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="prf-juca-estudos.csv";a.click();
+  }
+  function backup(){
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));a.download="prf-juca-backup.json";a.click();
+  }
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelector(".modal-backdrop")?.remove();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openTimer();}});
+  render();
+  if(timer.running&&!timer.paused)tick();
 })();
