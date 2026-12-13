@@ -117,7 +117,7 @@ function renderForgot(){
     <div id="auth-message" class="auth-msg" style="display:none"></div>
   </section></div>`;
   root.querySelector("#back-login").onclick=()=>renderAuth("login");
-  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{await client.auth.requestPasswordReset({email,redirectTo:location.origin});setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
+  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{await client.auth.requestPasswordReset({email,redirectTo:(location.origin+(location.pathname||"/app")).replace(/\/$/,"")});setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
 }
 async function submitAuth(e){
   e.preventDefault();if(busy)return;busy=true;const root=document.getElementById("app");
