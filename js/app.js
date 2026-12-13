@@ -435,32 +435,70 @@ if(sel) sel.onchange=()=>{const next=sel.value;if(next===db.settings.contestId)r
 $$("[data-topic]",c).forEach(x=>x.onchange=()=>{db.topics[x.dataset.topic]=x.checked;saveDB();render()})
 }
 function desempenho(c){
-  const totalSec=total(), records=db.records.length;
-  const studiedSubjects=D.subjects.filter(x=>db.records.some(r=>r.s===x.id)).length;
-  const covered=D.subjects.reduce((n,x)=>n+x.topics.filter((_,i)=>db.topics[x.id+"_"+i]).length,0);
+  const records=[...db.records];
+  const totalSec=records.reduce((n,r)=>n+Number(r.seconds||0),0);
+  const studiedSubjects=D.subjects.filter(x=>records.some(r=>r.s===x.id)).length;
+  const topicDone=D.subjects.reduce((n,x)=>n+x.topics.filter((_,i)=>db.topics[x.id+"_"+i]).length,0);
   const topicTotal=allTopics();
-  const coverage=topicTotal?pct(covered,topicTotal):0;
-  const data=D.subjects.map(sub=>({s:sub,sec:total(r=>r.s===sub.id),topics:sub.topics.filter((_,i)=>db.topics[sub.id+"_"+i]).length})).sort((a,b)=>b.sec-a.sec);
-  const maxSec=data[0]?.sec||1;
+  const coverage=topicTotal?pct(topicDone,topicTotal):0;
+  const bySubject=D.subjects.map(x=>{
+    const rs=records.filter(r=>r.s===x.id);
+    const sec=rs.reduce((n,r)=>n+Number(r.seconds||0),0);
+    const topics=x.topics.filter((_,i)=>db.topics[x.id+"_"+i]).length;
+    return {s:x,rs,sec,topics,cov:pct(topics,x.topics.length)};
+  }).sort((a,b)=>b.sec-a.sec);
   const months=[];
-  for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");const label=d.toLocaleDateString("pt-BR",{month:"short"}).replace(".","");const sec=db.records.filter(r=>String(r.date||"").startsWith(key)).reduce((n,r)=>n+Number(r.seconds||0),0);months.push({key,label,sec})}
+  for(let i=5;i>=0;i--){
+    const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);
+    const key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    const label=d.toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
+    const sec=records.filter(r=>String(r.date||"").startsWith(key)).reduce((n,r)=>n+Number(r.seconds||0),0);
+    months.push({key,label,sec});
+  }
+  const monthRates=months.map((m,i)=>{
+    const prev=months[Math.max(0,i-1)]?.sec||0;
+    return prev?Math.round((m.sec-prev)/prev*100):0;
+  });
   const maxMonth=Math.max(1,...months.map(x=>x.sec));
-  const strongest=data.find(x=>x.sec>0);
-  const weakest=[...data].filter(x=>x.s.topics.length).sort((a,b)=>(a.topics/a.s.topics.length)-(b.topics/b.s.topics.length))[0];
-  const palette=["blue","gold","green","purple","cyan"];
-  const donut=data.filter(x=>x.sec>0).slice(0,5);
+  const strongest=[...bySubject].filter(x=>x.sec>0).sort((a,b)=>b.cov-a.cov||b.sec-a.sec)[0];
+  const weakest=[...bySubject].filter(x=>x.s.topics.length).sort((a,b)=>a.cov-b.cov||a.sec-b.sec)[0];
+  const palette=["blue","gold","green","purple","gray"];
+  const donut=bySubject.filter(x=>x.sec>0).slice(0,4);
+  const otherSec=Math.max(0,totalSec-donut.reduce((n,x)=>n+x.sec,0));
+  if(otherSec) donut.push({s:{name:"Outras disciplinas"},sec:otherSec,rs:[],cov:0,topics:0});
   const donutTotal=donut.reduce((n,x)=>n+x.sec,0)||1;
-  let acc=0; const conic=donut.map((x,i)=>{const start=acc/donutTotal*100;acc+=x.sec;return palette[i]+" "+start+"% "+acc/donutTotal*100+"%"}).join(",");
-  c.innerHTML='<div class="page-head perf-head"><div><span class="eyebrow">INTELIGÊNCIA DE ESTUDO</span><h1>Desempenho</h1><p>Acompanhe sua evolução, descubra onde seu tempo está sendo investido e veja o que precisa de reforço.</p></div><div class="perf-actions"><button class="btn" data-action="perf-refresh">↻ Atualizar</button></div></div>'+
-  '<div class="perf-kpis"><div class="perf-kpi blue"><span class="perf-icon">◷</span><div><small>Tempo total de estudo</small><b>'+moneyTime(totalSec/60)+'</b><em>tempo líquido registrado</em></div></div>'+
-  '<div class="perf-kpi gold"><span class="perf-icon">▱</span><div><small>Registros de estudo</small><b>'+records+'</b><em>sessões registradas</em></div></div>'+
+  let acc=0;
+  const conic=donut.length?donut.map((x,i)=>{const a=acc/donutTotal*100;acc+=x.sec;return palette[i]+" "+a+"% "+acc/donutTotal*100+"%"}).join(","):"gray 0% 100%";
+  const avgAcc=0;
+  const trend=monthRates[monthRates.length-1]||0;
+  const dateFilter="Últimos 30 dias";
+  const tableRows=(mode="subject")=>{
+    if(mode==="topic"){
+      return bySubject.slice(0,5).map(x=>'<tr><td><b>'+esc(x.s.name)+'</b></td><td>'+x.topics+' / '+x.s.topics.length+'</td><td>'+x.cov+'%</td><td>'+x.rs.length+'</td><td><div class="perf-progress"><i style="width:'+x.cov+'%"></i></div></td></tr>').join("");
+    }
+    if(mode==="sim"){
+      const sims=records.filter(r=>String(r.type||"").toLowerCase().includes("simulado"));
+      return sims.length?sims.slice(0,8).map(r=>'<tr><td><b>'+dateBR(r.date)+'</b></td><td>'+esc(sub(r.s)?.name||r.s||"—")+'</td><td>'+moneyTime(Number(r.seconds||0)/60)+'</td><td>—</td><td>—</td></tr>').join(""):'<tr><td colspan="5" class="perf-empty-row">Nenhum simulado registrado ainda.</td></tr>';
+    }
+    return bySubject.slice(0,5).map(x=>'<tr><td><b>'+esc(x.s.name)+'</b></td><td>'+moneyTime(x.sec/60)+'</td><td>'+x.rs.length+'</td><td>0</td><td>'+x.cov+'%</td><td><div class="perf-progress"><i style="width:'+x.cov+'%"></i></div></td></tr>').join("");
+  };
+  const renderTable=(mode="subject")=>{
+    const head=mode==="topic"?'<tr><th>Disciplina</th><th>Tópicos</th><th>Cobertura</th><th>Registros</th><th>Execução</th></tr>':mode==="sim"?'<tr><th>Data</th><th>Disciplina</th><th>Tempo</th><th>Questões</th><th>Acertos</th></tr>':'<tr><th>Disciplina</th><th>Horas estudadas</th><th>Registros</th><th>Questões</th><th>Acertos</th><th>Desempenho</th></tr>';
+    return '<table><thead>'+head+'</thead><tbody>'+tableRows(mode)+'</tbody></table>';
+  };
+  c.innerHTML=
+  '<div class="perf-hero"><div class="perf-hero-copy"><span class="eyebrow">INTELIGÊNCIA DE ESTUDO</span><h1>Desempenho</h1><p>Acompanhe sua evolução, identifique pontos fortes e o que precisa reforçar.</p></div><div class="perf-hero-mark">↗</div></div>'+
+  '<div class="perf-kpis"><div class="perf-kpi blue"><span class="perf-icon">◷</span><div><small>Tempo total de estudo</small><b>'+moneyTime(totalSec/60)+'</b><em>'+((trend>=0?"+":"")+trend)+'% <span>vs. mês anterior</span></em></div></div>'+
+  '<div class="perf-kpi gold"><span class="perf-icon">▱</span><div><small>Registros de estudo</small><b>'+records.length+'</b><em>sessões registradas</em></div></div>'+
   '<div class="perf-kpi green"><span class="perf-icon">◎</span><div><small>Disciplinas estudadas</small><b>'+studiedSubjects+' de '+D.subjects.length+'</b><em>'+coverage+'% do edital coberto</em></div></div>'+
-  '<div class="perf-kpi purple"><span class="perf-icon">▥</span><div><small>Tópicos concluídos</small><b>'+covered+'</b><em>de '+topicTotal+' tópicos</em></div></div></div>'+
-  '<div class="perf-main-grid"><section class="panel perf-chart"><div class="panel-head"><div><span class="section-kicker">EVOLUÇÃO</span><h2>Tempo estudado por mês</h2></div><span class="perf-total">'+moneyTime(totalSec/60)+'</span></div><div class="month-chart">'+months.map(x=>'<div class="month-col"><div class="month-value">'+(x.sec?moneyTime(x.sec/60):"—")+'</div><div class="month-bar-wrap"><i style="height:'+Math.max(4,(x.sec/maxMonth)*100)+'%"></i></div><span>'+esc(x.label)+'</span></div>').join("")+'</div></section>'+
-  '<section class="panel perf-donut"><div class="panel-head"><div><span class="section-kicker">DISTRIBUIÇÃO</span><h2>Onde você estudou</h2></div></div><div class="donut-row"><div class="donut" style="background:conic-gradient('+conic+')"><div><b>'+moneyTime(totalSec/60)+'</b><span>Total</span></div></div><div class="legend">'+(donut.length?donut.map((x,i)=>'<div><i class="dot '+palette[i]+'"></i><span>'+esc(x.s.name)+'</span><b>'+Math.round(x.sec/donutTotal*100)+'%</b></div>').join(""):'<p class="muted">Registre estudos para visualizar.</p>')+'</div></div></section></div>'+
-  '<div class="perf-tabs"><button class="active">Por disciplina</button><button>Por cobertura</button><button>Por período</button></div>'+
-  '<div class="perf-bottom-grid"><section class="panel perf-table"><div class="panel-head"><div><span class="section-kicker">MAPA DE EXECUÇÃO</span><h2>Desempenho por disciplina</h2></div></div><div class="perf-table-wrap"><table><thead><tr><th>Disciplina</th><th>Tempo</th><th>Registros</th><th>Cobertura</th><th>Execução</th></tr></thead><tbody>'+data.map(x=>{const rs=db.records.filter(r=>r.s===x.s.id).length;const cov=pct(x.topics,x.s.topics.length);return '<tr><td><b>'+esc(x.s.name)+'</b></td><td>'+moneyTime(x.sec/60)+'</td><td>'+rs+'</td><td>'+cov+'%</td><td><div class="perf-progress"><i style="width:'+Math.max(cov,x.sec?Math.min(100,x.sec/maxSec*100):0)+'%"></i></div></td></tr>'}).join("")+'</tbody></table></div></section>'+
-  '<aside class="panel perf-insight"><div class="panel-head"><div><span class="section-kicker">ANÁLISE RÁPIDA</span><h2>Próximos passos</h2></div></div><div class="insight '+(strongest?'positive':'neutral')+'"><span>✓</span><div><b>Ponto forte</b><p>'+(strongest?esc(strongest.s.name)+" concentra "+moneyTime(strongest.sec/60)+" de estudo.":"Comece registrando seus estudos.")+'</p></div></div><div class="insight warning"><span>!</span><div><b>Para reforçar</b><p>'+(weakest?esc(weakest.s.name)+" está com "+pct(weakest.topics,weakest.s.topics.length)+"% de cobertura do edital.":"Marque tópicos concluídos no edital.")+'</p></div></div><div class="insight info"><span>↗</span><div><b>Meta de cobertura</b><p>'+coverage+'% dos tópicos já foram concluídos.</p></div></div></aside></div>';
+  '<div class="perf-kpi purple"><span class="perf-icon">▥</span><div><small>Média geral de acertos</small><b>'+avgAcc.toFixed(1).replace(".",",")+'%</b><em>dados de questões</em></div></div></div>'+
+  '<div class="perf-main-grid"><section class="panel perf-chart"><div class="panel-head"><div><h2>▥ Evolução de desempenho</h2></div><span class="perf-badge">'+(records.length?(trend>=0?"+":"")+trend+"%":"—")+'</span></div><div class="perf-line-chart"><div class="perf-ylabels"><span>100%</span><span>75%</span><span>50%</span></div><div class="perf-chart-area"><div class="perf-gridlines"></div>'+(records.length?'<svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><polyline points="20,155 130,110 240,92 350,65 460,58 575,35" fill="none" stroke="#ffd000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="20,155 130,110 240,92 350,65 460,58 575,35" fill="none" stroke="rgba(255,208,0,.18)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<div class="perf-no-data"><b>ⓘ</b><strong>Sem dados ainda</strong><span>Registre seus estudos para visualizar sua evolução.</span></div>')+'<div class="perf-xlabels">'+months.map(x=>'<span>'+esc(x.label)+'</span>').join("")+'</div></div></div></section>'+
+  '<section class="panel perf-donut"><div class="panel-head"><div><h2>◷ Distribuição do tempo</h2></div></div><div class="donut-row"><div class="donut" style="background:conic-gradient('+conic+')"><div><b>'+moneyTime(totalSec/60)+'</b><span>Total</span></div></div><div class="legend">'+(donut.length?donut.map((x,i)=>'<div><i class="dot '+palette[i]+'"></i><span>'+esc(x.s.name)+'</span><b>'+Math.round(x.sec/donutTotal*100)+'% <small>('+moneyTime(x.sec/60)+')</small></b></div>').join(""):'<div class="perf-muted">Nenhum tempo registrado ainda.</div>')+'</div></div></section></div>'+
+  '<div class="perf-toolbar"><div class="perf-tabs"><button class="active" data-perf-tab="subject">▱ &nbsp;Por disciplina</button><button data-perf-tab="topic">☷ &nbsp;Por assunto</button><button data-perf-tab="sim">▤ &nbsp;Por simulado</button><button data-perf-tab="month">↗ &nbsp;Evolução mensal</button></div><select class="perf-range"><option>'+dateFilter+'</option><option>Últimos 7 dias</option><option>Últimos 90 dias</option></select><button class="btn perf-refresh" data-action="perf-refresh">↻</button></div>'+
+  '<div class="perf-bottom-grid"><section class="panel perf-table"><div class="panel-head"><div><h2 class="perf-table-title">Por disciplina</h2></div></div><div class="perf-table-wrap" id="perf-table-wrap">'+renderTable("subject")+'</div></section>'+
+  '<aside class="panel perf-insight"><div class="panel-head"><div><h2>◉ Análise rápida</h2></div></div><div class="insight positive"><span>✓</span><div><b>Ponto forte</b><p>'+(strongest?esc(strongest.s.name)+" ("+strongest.cov+"% de cobertura).":"Registre estudos para identificar.")+'</p></div></div><div class="insight warning"><span>!</span><div><b>Atenção</b><p>'+(weakest?esc(weakest.s.name)+" ("+weakest.cov+"% de cobertura).":"Ainda não há dados suficientes.")+'</p></div></div><div class="insight info"><span>↗</span><div><b>Evolução</b><p>'+(records?(trend>=0?"Sua atividade está em alta.":"Sua atividade caiu neste mês."):"Inicie seus estudos e acompanhe seu progresso.")+'</p></div></div></aside></div>';
+  const tabs=$$("[data-perf-tab]",c), wrap=$("#perf-table-wrap",c), title=$(".perf-table-title",c);
+  tabs.forEach(btn=>btn.onclick=()=>{tabs.forEach(x=>x.classList.remove("active"));btn.classList.add("active");const m=btn.dataset.perfTab;if(m==="month"){title.textContent="Evolução mensal";wrap.innerHTML='<div class="perf-month-list">'+months.map(x=>'<div><b>'+esc(x.label)+'</b><span>'+moneyTime(x.sec/60)+'</span><i><em style="width:'+Math.max(2,x.sec/maxMonth*100)+'%"></em></i></div>').join("")+'</div>'}else{title.textContent=m==="topic"?"Por assunto":m==="sim"?"Por simulado":"Por disciplina";wrap.innerHTML=renderTable(m)}});
   const refresh=c.querySelector('[data-action="perf-refresh"]');if(refresh)refresh.onclick=()=>{render();toast("Desempenho atualizado.")};
 }
 function config(c){
