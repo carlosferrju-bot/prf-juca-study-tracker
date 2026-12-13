@@ -53,8 +53,9 @@ let siteMedia={};
 async function loadSiteMedia(){
   try{
     const r=await fetch("/api/site-media",{cache:"no-store"});
-    if(!r.ok) return;
-    siteMedia=await r.json();
+    if(!r.ok) throw new Error("Falha ao carregar mídias: "+r.status);
+    const data=await r.json();
+    siteMedia=(data&&typeof data==="object")?data:{};
     applySiteMedia();
   }catch(e){}
 }
@@ -372,6 +373,7 @@ document.addEventListener("click",e=>{const a=e.target.closest?.('[data-action="
 
 async function bootCloudApp(){
   try{
+    await loadSiteMedia();
     const remote=await window.PRFCLOUD.loadState();
     const hasLocal=Array.isArray(db.records)&&db.records.length||Array.isArray(db.flashcards)&&db.flashcards.length||Object.keys(db.topics||{}).length>0||db.settings.examDate;
     if(remote&&remote.settings&&Array.isArray(remote.records)){
