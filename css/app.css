@@ -8,3 +8,25 @@
 .schedule-block b{font-size:11px;color:#344054}
 .schedule-block span{font-size:12px;color:#667085;line-height:1.35}
 @media(max-width:1100px){.schedule-grid{grid-template-columns:repeat(7,210px)}}
+
+/* Edital verticalizado — correção de overflow e registro */
+.edital-list{display:grid;gap:14px;margin-top:16px;min-width:0}
+.edital-subject{min-width:0;overflow:hidden}
+.subject-meta{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.topic-head,.topic{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,82px);gap:10px;align-items:center}
+.topic-head{margin-top:16px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+.topic-head span:not(:first-child){text-align:center}
+.topic-list{min-width:0}
+.topic{padding:11px 0;border-bottom:1px solid var(--line);min-width:0}
+.topic:last-child{border-bottom:0}
+.topic-name{display:flex;gap:8px;align-items:flex-start;min-width:0;line-height:1.4}
+.topic-name>b{flex:0 0 24px;color:var(--blue)}
+.topic-name>span{min-width:0;overflow-wrap:anywhere}
+.check-cell{display:flex;align-items:center;justify-content:center;min-width:0}
+.check-cell input{width:18px;height:18px;margin:0}
+.check-cell>span{display:none}
+@media(max-width:760px){
+  .topic-head,.topic{grid-template-columns:minmax(220px,1fr) repeat(4,50px);min-width:480px}
+  .edital-subject{overflow-x:auto}
+  .edital-subject>.subject-head,.edital-subject>.topic-head,.edital-subject>.topic-list{min-width:480px}
+}
