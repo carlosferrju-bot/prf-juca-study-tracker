@@ -67,11 +67,30 @@ c.innerHTML='<div class="page-head"><div><span class="eyebrow">PLANEJAMENTO</spa
 bindNav(c)}
 function scheduleSubjects(){return[...D.subjects].sort((a,b)=>b.strategicWeight-a.strategicWeight)}
 function cronograma(c){
-const names=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],base=new Date(),mon=weekStart(),subs=scheduleSubjects();
+const names=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"],mon=weekStart(),subs=scheduleSubjects();
 const days=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return d});
-const blocks=["Conteúdo novo","Questões C/E","Revisão","Correção"];
-c.innerHTML='<div class="page-head"><div><span class="eyebrow">ROTINA EXECUTÁVEL</span><h1>Cronograma semanal</h1><p>O sistema distribui as disciplinas pelo peso do edital e alterna conteúdo, questões e revisão.</p></div><div class="page-actions"><button class="btn" data-nav="plano">Ver pesos</button><button class="btn btn-primary" data-action="timer-open">Iniciar cronômetro</button></div></div><div class="notice">Regra do JUCA: <b>conteúdo → questões C/E → correção → revisão</b>. O cronograma é uma sugestão operacional; seus registros reais continuam sendo a fonte da verdade.</div><section class="panel"><div class="week">'+days.map((d,i)=>{const iso=d.toISOString().slice(0,10),s=subs[i%subs.length],s2=subs[(i+2)%subs.length],todayFlag=iso===today();return'<article class="day '+(todayFlag?"today":"")+'"><div class="day-top"><span class="day-name">'+names[d.getDay()]+'</span>'+(todayFlag?'<em>HOJE</em>':"")+'</div><small>'+dateBR(iso)+'</small><div class="study-block"><b>'+esc(s.name)+'</b><span>Conteúdo novo · '+Math.round(90*s.strategicWeight/10)+' min</span><button class="btn btn-sm" data-study="'+s.id+'">Estudar</button></div><div class="study-block"><b>'+esc(s2.name)+'</b><span>Questões C/E · 45 min</span><button class="btn btn-sm" data-study="'+s2.id+'">Questões</button></div><div class="study-block"><b>'+esc(blocks[2])+'</b><span>Revisar erros e pontos fracos</span><button class="btn btn-sm" data-nav="registro">Registrar</button></div></article>}).join("")+'</div></section>';
-bindNav(c);$$("[data-study]",c).forEach(b=>b.onclick=()=>{timer.subject=b.dataset.study;startTimer()});const t=c.querySelector('[data-action="timer-open"]');if(t)t.onclick=()=>scrollTimer()}
+c.innerHTML=`
+<div class="page-head">
+  <div><span class="eyebrow">ROTINA EXECUTÁVEL</span><h1>Cronograma semanal</h1><p>O sistema distribui as disciplinas pelo peso do edital e alterna conteúdo, questões e revisão.</p></div>
+  <div class="page-actions"><button class="btn" data-nav="plano">Ver pesos</button><button class="btn btn-primary" data-action="timer-open">Iniciar cronômetro</button></div>
+</div>
+<div class="notice">Regra do JUCA: <b>conteúdo → questões C/E → correção → revisão</b>. O cronograma é uma sugestão operacional; seus registros reais continuam sendo a fonte da verdade.</div>
+<section class="panel"><div class="week">
+${days.map((d,i)=>{
+  const iso=d.toISOString().slice(0,10),s=subs[i%subs.length],s2=subs[(i+2)%subs.length],todayFlag=iso===today();
+  return `<article class="day ${todayFlag?"today":""}">
+    <div class="day-top"><span class="day-name">${names[d.getDay()]}</span>${todayFlag?'<em>HOJE</em>':""}</div>
+    <small>${dateBR(iso)}</small>
+    <div class="study-block"><b>${esc(s.name)}</b><span>Conteúdo novo · ${Math.round(90*s.strategicWeight/10)} min</span><button class="btn btn-sm" data-study="${s.id}">Estudar</button></div>
+    <div class="study-block"><b>${esc(s2.name)}</b><span>Questões C/E · 45 min</span><button class="btn btn-sm" data-study="${s2.id}">Questões</button></div>
+    <div class="study-block"><b>Revisão</b><span>Retomar erros e pontos fracos</span><button class="btn btn-sm" data-nav="registro">Registrar</button></div>
+  </article>`;
+}).join("")}
+</div></section>`;
+bindNav(c);
+$$("[data-study]",c).forEach(b=>b.onclick=()=>{timer.subject=b.dataset.study;startTimer()});
+const t=c.querySelector('[data-action="timer-open"]');if(t)t.onclick=()=>scrollTimer();
+}
 function edital(c){
 const all=allTopics(),done=doneTopics();
 c.innerHTML='<div class="page-head"><div><span class="eyebrow">EDITAL VERTICALIZADO</span><h1>Conteúdo do edital</h1><p>'+esc(D.edital)+' · '+esc(D.banca)+' · '+D.prova.itens+' itens · '+D.prova.modelo+'</p></div><span class="btn">'+D.subjects.length+' disciplinas</span></div><div class="notice">Base de referência: edital PRF 2021 e estrutura verticalizada. Marque cada tópico conforme estudar. O progresso é salvo automaticamente neste dispositivo.</div><section class="edital-progress"><div class="edital-progress-head"><span>Progresso geral</span><b>'+done+'/'+all+' · '+pct(done,all)+'%</b></div><div class="progress-lg" style="margin-top:10px"><i style="width:'+pct(done,all)+'%"></i></div></section><div class="subjects">'+D.subjects.map(s=>{const n=s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length;return'<details class="subject-card" '+(n?"open":"")+'><summary><div><b>'+esc(s.name)+'</b><small>Bloco '+s.block+' · Peso '+s.strategicWeight+(s.optional?" · opcional":"")+'</small></div><span class="badge">'+n+'/'+s.topics.length+'</span></summary><div class="topics">'+s.topics.map((t,i)=>{const k=s.id+"_"+i;return'<label class="topic"><input type="checkbox" data-topic="'+k+'" '+(db.topics[k]?"checked":"")+'><span><span class="idx">'+String(i+1).padStart(2,"0")+'</span> '+esc(t)+'</span><span class="topic-state">'+(db.topics[k]?"CONCLUÍDO":"PENDENTE")+'</span></label>'}).join("")+'</div></details>'}).join("")+'</div>';
