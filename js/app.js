@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const D=window.PRF_EDITAL;
+let D=window.PRF_EDITAL;
 const KEY="prfJucaStudyV5",TKEY=KEY+":timer";
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -19,8 +19,21 @@ const dateBR=d=>d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"—";
 const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
 const sub=id=>D.subjects.find(s=>s.id===id);
 const defaults={examDate:"",dailyGoal:120,weeklyGoal:1200,monthlyGoal:4800};
-let db=loadDB(),view="dashboard",editing=null,modal=null,timer=loadTimer(),timerTick=null,flashIndex=0,flashFlipped=false,flashFilter="all",flashFontScale=1;
-function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x?.settings&&Array.isArray(x.records)){x.topics=x.topics||{};x.flashcards=Array.isArray(x.flashcards)?x.flashcards:[];return x}}catch(e){}return{settings:{...defaults},records:[],topics:{},flashcards:[]}}
+let db=loadDB();
+function activateContest(id,save=true){
+  const catalog=window.PRF_EDITAIS||{prf:window.PRF_EDITAL};
+  const key=catalog[id]?id:"prf";
+  if(!db.contestTopics) db.contestTopics={};
+  if(db.settings?.contestId && db.settings.contestId!==key) db.contestTopics[db.settings.contestId]=db.topics||{};
+  D=catalog[key]||window.PRF_EDITAL;
+  db.settings=db.settings||{...defaults};
+  db.settings.contestId=key;
+  db.topics=db.contestTopics[key]||db.topics||{};
+  if(save) saveDB();
+}
+activateContest(db.settings?.contestId||"prf",false);
+let view="dashboard",editing=null,modal=null,timer=loadTimer(),timerTick=null,flashIndex=0,flashFlipped=false,flashFilter="all",flashFontScale=1;
+function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x?.settings&&Array.isArray(x.records)){x.topics=x.topics||{};x.flashcards=Array.isArray(x.flashcards)?x.flashcards:[];x.contestTopics=x.contestTopics||{};return x}}catch(e){}return{settings:{...defaults,contestId:"prf"},records:[],topics:{},contestTopics:{},flashcards:[]}}
 function saveDB(){
   localStorage.setItem(KEY,JSON.stringify(db));
   if(window.PRFCLOUD?.scheduleSave) window.PRFCLOUD.scheduleSave(db);
@@ -34,6 +47,7 @@ function inWeek(s){const d=new Date(s+"T12:00:00"),a=weekStart(),b=new Date(a);b
 function examDays(){if(!db.settings.examDate)return null;const a=new Date();a.setHours(0,0,0,0);return Math.ceil((new Date(db.settings.examDate+"T00:00:00")-a)/86400000)}
 function doneTopics(){return D.subjects.reduce((n,s)=>n+s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length,0)}
 function allTopics(){return D.subjects.reduce((n,s)=>n+s.topics.length,0)}
+function contestOptions(){return Object.entries(window.PRF_EDITAIS||{prf:window.PRF_EDITAL}).map(([id,x])=>({id,name:x.nome||id,edital:x.edital||"",banca:x.banca||""}))}
 function navItems(){
   const n=[
     ["dashboard","Dashboard","⌂"],["registro","Registro de estudos","▤"],["flashcards","Flashcards","▣"],
@@ -337,9 +351,17 @@ $$("[data-study]",c).forEach(b=>b.onclick=()=>{timer.subject=b.dataset.study;sta
 const t=c.querySelector('[data-action="timer-open"]');if(t)t.onclick=()=>scrollTimer();
 }
 function edital(c){
-const all=allTopics(),done=doneTopics();
-c.innerHTML='<div class="page-head"><div><span class="eyebrow">EDITAL VERTICALIZADO</span><h1>Conteúdo do edital</h1><p>'+esc(D.edital)+' · '+esc(D.banca)+' · '+D.prova.itens+' itens · '+D.prova.modelo+'</p></div><span class="btn">'+D.subjects.length+' disciplinas</span></div><div class="notice">Base de referência: edital PRF 2021 e estrutura verticalizada. Marque cada tópico conforme estudar. O progresso é salvo automaticamente neste dispositivo.</div><section class="edital-progress"><div class="edital-progress-head"><span>Progresso geral</span><b>'+done+'/'+all+' · '+pct(done,all)+'%</b></div><div class="progress-lg" style="margin-top:10px"><i style="width:'+pct(done,all)+'%"></i></div></section><div class="subjects">'+D.subjects.map(s=>{const n=s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length;return'<details class="subject-card" '+(n?"open":"")+'><summary><div><b>'+esc(s.name)+'</b><small>Bloco '+s.block+' · Peso '+s.strategicWeight+(s.optional?" · opcional":"")+'</small></div><span class="badge">'+n+'/'+s.topics.length+'</span></summary><div class="topics">'+s.topics.map((t,i)=>{const k=s.id+"_"+i;return'<label class="topic"><input type="checkbox" data-topic="'+k+'" '+(db.topics[k]?"checked":"")+'><span><span class="idx">'+String(i+1).padStart(2,"0")+'</span> '+esc(t)+'</span><span class="topic-state">'+(db.topics[k]?"CONCLUÍDO":"PENDENTE")+'</span></label>'}).join("")+'</div></details>'}).join("")+'</div>';
-$$("[data-topic]",c).forEach(x=>x.onchange=()=>{db.topics[x.dataset.topic]=x.checked;saveDB();render()})}
+const all=allTopics(),done=doneTopics(),opts=contestOptions();
+c.innerHTML='<div class="page-head"><div><span class="eyebrow">EDITAL VERTICALIZADO</span><h1>Conteúdo do edital</h1><p>'+esc(D.edital)+' · '+esc(D.banca)+' · '+D.prova.itens+' itens · '+D.prova.modelo+'</p></div><span class="btn">'+D.subjects.length+' disciplinas</span></div>'+
+'<section class="panel contest-selector"><div class="panel-head"><div><span class="section-kicker">MEU CONCURSO</span><h2>Selecione o edital</h2><p class="muted">Cada concurso possui disciplinas, tópicos e progresso próprios.</p></div></div>'+
+'<div class="contest-select-row"><select id="contest-select">'+opts.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===db.settings.contestId?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select><div class="contest-meta"><b>'+esc(D.banca)+'</b><span>'+esc(D.edital)+'</span></div></div></section>'+
+'<div class="notice">'+(D.id==="pmba"?"⚠ Referência: último edital disponível para Soldado PMBA. O novo concurso pode alterar conteúdo, banca, número de questões e etapas.":"Base de referência: edital PRF 2021 e estrutura verticalizada oficial.")+' O progresso é salvo separadamente para cada concurso.</div>'+
+'<section class="edital-progress"><div class="edital-progress-head"><span>Progresso geral</span><b>'+done+'/'+all+' · '+pct(done,all)+'%</b></div><div class="progress-lg" style="margin-top:10px"><i style="width:'+pct(done,all)+'%"></i></div></section><div class="subjects">'+
+D.subjects.map(s=>{const n=s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length;return'<details class="subject-card" '+(n?"open":"")+'><summary><div><b>'+esc(s.name)+'</b><small>'+((D.id==="pmba"?(s.block===1?"Conhecimentos Gerais":"Conhecimentos Específicos"):"Bloco "+s.block))+' · Peso '+s.strategicWeight+(s.optional?" · opcional":"")+'</small></div><span class="badge">'+n+'/'+s.topics.length+'</span></summary><div class="topics">'+s.topics.map((t,i)=>{const k=s.id+"_"+i;return'<label class="topic"><input type="checkbox" data-topic="'+k+'" '+(db.topics[k]?"checked":"")+'><span><span class="idx">'+String(i+1).padStart(2,"0")+'</span> '+esc(t)+'</span><span class="topic-state">'+(db.topics[k]?"CONCLUÍDO":"PENDENTE")+'</span></label>'}).join("")+'</div></details>'}).join("")+'</div>';
+const sel=$("#contest-select",c);
+if(sel) sel.onchange=()=>{const next=sel.value;if(next===db.settings.contestId)return;activateContest(next);toast("Edital alterado. Progresso separado para este concurso.");render()};
+$$("[data-topic]",c).forEach(x=>x.onchange=()=>{db.topics[x.dataset.topic]=x.checked;saveDB();render()})
+}
 function desempenho(c){
 const totalSec=total(),records=db.records.length,avg=records?totalSec/records:0;
 const data=D.subjects.map(s=>({s,sec:total(r=>r.s===s.id),topics:s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length})).sort((a,b)=>b.sec-a.sec);
