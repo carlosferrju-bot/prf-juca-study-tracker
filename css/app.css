@@ -44,3 +44,7 @@ body{background:#030b16;color:#e9f6ff;background-image:radial-gradient(circle at
 input,select,textarea{background:#071a2d!important;color:#edfaff!important;border-color:rgba(0,229,255,.22)!important}input:focus,select:focus,textarea:focus{border-color:var(--neon)!important;box-shadow:0 0 0 3px rgba(0,229,255,.10),0 0 18px rgba(0,229,255,.10)}
 .modal-backdrop{background:rgba(0,4,10,.82)}
 @media(max-width:760px){.brand-logo{width:88px;height:88px}.brand-copy{margin-left:72px}.hero:after{width:220px;height:220px;right:-15px;bottom:-10px;opacity:.75}.topbar-brand img{width:42px;height:42px}}
+
+/* ===== JUCA MENTOR FULL-BODY WATERMARK ===== */
+.main{position:relative;isolation:isolate}.main:before{content:"";position:fixed;right:-80px;bottom:-120px;width:min(46vw,620px);height:min(82vh,900px);background:url('/assets/juca-mentor-watermark.webp') center bottom/contain no-repeat;opacity:.075;filter:saturate(1.15) drop-shadow(0 0 24px rgba(0,229,255,.35));pointer-events:none;z-index:-1}.main>*{position:relative;z-index:1}
+.dashboard .main:before{opacity:.10}@media(max-width:900px){.main:before{width:360px;height:600px;right:-100px;bottom:-80px;opacity:.055}}@media(max-width:600px){.main:before{width:260px;height:430px;right:-85px;bottom:-40px;opacity:.045}}
