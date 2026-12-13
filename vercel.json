@@ -5,11 +5,11 @@
     }
   },
   "redirects": [
-    { "source": "/", "destination": "/login.html", "permanent": false },
-    { "source": "/index.html", "destination": "/", "permanent": false }
+    { "source": "/", "destination": "/app", "permanent": false },
+    { "source": "/index.html", "destination": "/app", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/app", "destination": "/api/app-ai" }
+    { "source": "/app", "destination": "/index.html" }
   ],
   "headers": [
     {
