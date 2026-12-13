@@ -54,14 +54,15 @@ function admin(c){
   c.innerHTML='<section class="section-card admin-head"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h2>Gerenciar acessos</h2><p class="muted">Aprove, negue ou bloqueie usuários do PRF JUCA. Os dados de cada estudante permanecem separados por conta.</p></div><button class="btn" data-admin-refresh>Atualizar</button></section><div class="admin-grid" id="admin-grid"><div class="empty">Carregando usuários...</div></div>';
   Promise.all([window.PRFCLOUD.listProfiles(),window.PRFCLOUD.listAllStudyStates()]).then(([users,states])=>{
     const stateMap=new Map((states||[]).map(x=>[x.user_id,x.state||{}]));
-    const order={pending:0,active:1,blocked:2,denied:3};
+    const order={pending:0,active:1,suspended:2,blocked:3,denied:4};
     users.sort((a,b)=>(order[a.status]??9)-(order[b.status]??9)||String(a.created_at).localeCompare(String(b.created_at)));
     const cards=users.map(u=>{
       const st=stateMap.get(u.id)||{}, records=Array.isArray(st.records)?st.records:[], secs=records.reduce((n,r)=>n+Number(r.seconds||0),0), flash=Array.isArray(st.flashcards)?st.flashcards.length:0, topics=Object.keys(st.topics||{}).length;
-      const label={pending:"Pendente",active:"Ativo",blocked:"Bloqueado",denied:"Negado"}[u.status]||u.status;
+      const label={pending:"Pendente",active:"Ativo",suspended:"Suspenso",blocked:"Bloqueado",denied:"Negado"}[u.status]||u.status;
       const actions=u.role==="admin"?'<span class="admin-badge">ADMIN</span>':
         u.status==="pending"?'<button class="btn btn-sm btn-primary" data-admin-status="active" data-user-id="'+u.id+'">Aprovar</button><button class="btn btn-sm btn-danger" data-admin-status="denied" data-user-id="'+u.id+'">Negar</button>':
-        u.status==="active"?'<button class="btn btn-sm btn-danger" data-admin-status="blocked" data-user-id="'+u.id+'">Bloquear</button>':
+        u.status==="active"?'<button class="btn btn-sm btn-warning" data-admin-status="suspended" data-user-id="'+u.id+'">Suspender</button><button class="btn btn-sm btn-danger" data-admin-status="blocked" data-user-id="'+u.id+'">Bloquear</button>':
+        u.status==="suspended"?'<button class="btn btn-sm btn-primary" data-admin-status="active" data-user-id="'+u.id+'">Reativar</button>':
         '<button class="btn btn-sm btn-primary" data-admin-status="active" data-user-id="'+u.id+'">Liberar</button>';
       return '<article class="admin-user"><div class="admin-user-main"><div class="admin-avatar">'+esc((u.name||u.email||"?").slice(0,1).toUpperCase())+'</div><div><strong>'+esc(u.name||"Sem nome")+'</strong><div class="admin-email">'+esc(u.email)+'</div><div class="admin-meta">Cadastro: '+dateBR(String(u.created_at).slice(0,10))+' · Último acesso: '+(u.last_seen_at?dateBR(String(u.last_seen_at).slice(0,10)):"—")+'</div></div></div><div class="admin-status '+u.status+'">'+esc(label)+'</div><div class="admin-stats"><span><b>'+moneyTime(secs/60)+'</b><small>estudo</small></span><span><b>'+records.length+'</b><small>registros</small></span><span><b>'+flash+'</b><small>flashcards</small></span><span><b>'+topics+'</b><small>tópicos</small></span></div><div class="admin-actions">'+actions+'</div></article>';
     }).join("");
