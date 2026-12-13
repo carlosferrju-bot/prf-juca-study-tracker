@@ -192,6 +192,7 @@ const style=document.createElement('style');style.textContent=`
 `;document.head.appendChild(style);
 const oldRenderAll=window.renderAll;
 function patch(){
+  install();
   const orig=window.renderAll;
   if(typeof orig==='function'&&!orig.__prfWrapped){window.renderAll=function(){orig();renderAllEngine()};window.renderAll.__prfWrapped=true}
   renderAllEngine();
