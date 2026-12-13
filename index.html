@@ -10,7 +10,19 @@
 <link rel="stylesheet" href="/css/app.css?v=12">
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div id="juca-boot-fallback" style="min-height:100vh;display:grid;place-items:center;background:#06111f;color:#f5f8fc;font-family:Arial,sans-serif"><div style="width:min(460px,90%);padding:28px;border:1px solid #173852;border-radius:22px;background:#081827;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.42)"><strong style="font-size:24px">PRF JUCA</strong><p style="color:#8ea4ba">Carregando a Central de Estudos…</p></div></div></div>
+<script>
+window.addEventListener("error",function(e){
+  const box=document.getElementById("juca-boot-fallback");
+  if(box) box.innerHTML='<div style="font-family:Arial,sans-serif"><strong style="font-size:24px">PRF JUCA</strong><p style="color:#ffb8c0">Falha ao carregar o sistema de acesso.</p><small style="color:#8ea4ba">'+String(e.message||"Erro de carregamento")+'</small><br><button onclick="location.reload()" style="margin-top:18px;padding:12px 18px;border-radius:10px;border:1px solid #16d9ff;background:#16d9ff;font-weight:800;cursor:pointer">Tentar novamente</button></div>';
+});
+setTimeout(function(){
+  if(!window.PRFCLOUD_READY){
+    const box=document.getElementById("juca-boot-fallback");
+    if(box && box.textContent.includes("Carregando")) box.innerHTML='<div style="font-family:Arial,sans-serif"><strong style="font-size:24px">PRF JUCA</strong><p style="color:#ffcf70">O módulo de acesso demorou para carregar.</p><button onclick="location.reload()" style="margin-top:18px;padding:12px 18px;border-radius:10px;border:1px solid #16d9ff;background:#16d9ff;font-weight:800;cursor:pointer">Recarregar</button></div>';
+  }
+},7000);
+</script>
 <script src="/data/prf-edital.js"></script>
 <script src="/js/neon-config.js?v=1"></script>
 <script src="/js/auth-gate.js?v=3"></script>
