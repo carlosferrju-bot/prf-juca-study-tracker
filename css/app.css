@@ -130,3 +130,7 @@ linear-gradient(135deg,#071a2c,#0a2238 58%,#101d3b);box-shadow:var(--shadow)}
 @media (max-width:680px){
   .cloud-session{display:none}.admin-user{grid-template-columns:1fr}.admin-status{justify-self:start}
 }
+
+.admin-status.suspended{background:#2c2108;color:#ffc95f;border:1px solid #81601d}
+.btn-warning{background:#4a3510 !important;border-color:#8b6a1f !important;color:#ffd978 !important}
+.btn-warning:hover{border-color:#ffc95f !important;box-shadow:0 0 14px rgba(255,201,95,.18)}
