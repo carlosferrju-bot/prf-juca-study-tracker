@@ -63,7 +63,7 @@
       '<div class="app-shell">'+
         '<aside class="sidebar">'+
           '<div class="brand">'+
-            '<img src="/assets/juca-mentor.webp" alt="Juca Mentor" class="brand-logo" onerror="this.style.display=\\'none\\'">'+
+            '<img src="/assets/juca-mentor.webp" alt="Juca Mentor" class="brand-logo" onerror="this.style.display=\'none\'">'+
             '<div><b>PRF JUCA</b><span>Juca Mentor</span><small>Registro de Estudos</small></div>'+
           '</div>'+
           '<nav class="nav">'+nav().map(n=>'<button class="'+(view===n[0]?'active':'')+'" data-nav="'+n[0]+'"><i>'+n[2]+'</i><span>'+n[1]+'</span></button>').join("")+'</nav>'+
@@ -93,7 +93,7 @@
     c.innerHTML =
       '<div class="hero">'+
         '<div><span class="eyebrow light">CONTROLE DE APROVAÇÃO</span><h1>Estude. Registre. Evolua.</h1><p>Uma central profissional para controlar o tempo líquido, acompanhar o edital e manter o ritmo até a prova.</p><div class="hero-actions"><button class="primary" data-nav="registro">+ Registrar estudo</button><button class="outline" data-nav="plano">Ver plano por peso</button></div></div>'+
-        '<div class="hero-mentor"><img src="/assets/juca-mentor.webp" alt="Juca Mentor" onerror="this.style.display=\\'none\\'"><span>JUCA MENTOR</span></div>'+
+        '<div class="hero-mentor"><img src="/assets/juca-mentor.webp" alt="Juca Mentor" onerror="this.style.display=\'none\'"><span>JUCA MENTOR</span></div>'+
       '</div>'+
       '<div class="stats-grid">'+
         cardStat("Hoje",fmtMin(day),"Meta diária: "+fmtMin(state.settings.dailyGoal),state.settings.dailyGoal?day/60/state.settings.dailyGoal*100:0)+
