@@ -11,8 +11,8 @@ const dateBR=d=>d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"—";
 const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
 const sub=id=>D.subjects.find(s=>s.id===id);
 const defaults={examDate:"",dailyGoal:120,weeklyGoal:1200,monthlyGoal:4800};
-let db=loadDB(),view="dashboard",editing=null,modal=null,timer=loadTimer(),timerTick=null;
-function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x?.settings&&Array.isArray(x.records))return x}catch(e){}return{settings:{...defaults},records:[],topics:{}}}
+let db=loadDB(),view="dashboard",editing=null,modal=null,timer=loadTimer(),timerTick=null,flashIndex=0,flashFlipped=false,flashFilter="all";
+function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x?.settings&&Array.isArray(x.records)){x.topics=x.topics||{};x.flashcards=Array.isArray(x.flashcards)?x.flashcards:[];return x}}catch(e){}return{settings:{...defaults},records:[],topics:{},flashcards:[]}}
 function saveDB(){localStorage.setItem(KEY,JSON.stringify(db))}
 function loadTimer(){try{return JSON.parse(localStorage.getItem(TKEY))||{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0}}}
 function saveTimer(){const x={...timer};delete x.interval;localStorage.setItem(TKEY,JSON.stringify(x))}
@@ -24,13 +24,13 @@ function examDays(){if(!db.settings.examDate)return null;const a=new Date();a.se
 function doneTopics(){return D.subjects.reduce((n,s)=>n+s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length,0)}
 function allTopics(){return D.subjects.reduce((n,s)=>n+s.topics.length,0)}
 function navItems(){return[
-["dashboard","Dashboard","⌂"],["registro","Registro de estudos","▤"],["plano","Plano de estudos","◈"],["cronograma","Cronograma semanal","◷"],["edital","Conteúdo do edital","☷"],["desempenho","Desempenho","◉"],["config","Configurações","⚙"]
+["dashboard","Dashboard","⌂"],["registro","Registro de estudos","▤"],["flashcards","Flashcards","▣"],["plano","Plano de estudos","◈"],["cronograma","Cronograma semanal","◷"],["edital","Conteúdo do edital","☷"],["desempenho","Desempenho","◉"],["config","Configurações","⚙"]
 ]}
 function renderShell(){
 document.body.innerHTML='<div class="app"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><b>JUCA MENTOR</b><small>Central de Estudos</small></div></div><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados salvos neste dispositivo</div></aside><main class="main"><header class="topbar"><div><span class="topbar-kicker">PREPARAÇÃO PARA CONCURSO</span><span class="topbar-title">Juca Mentor</span><span class="topbar-sub">'+esc(D.edital)+" · "+esc(D.banca)+'</span></div><div class="top-actions"><button class="btn" data-nav="config">⚙ Metas</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
 $$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
 }
-function render(){renderShell();({dashboard,registro,plano,cronograma,edital,desempenho,config}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
+function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
@@ -60,6 +60,86 @@ function deleteRecord(id){if(!confirm("Excluir este registro?"))return;db.record
 function exportCSV(){const head=["Data","Disciplina","Tempo líquido (min)","Tipo","Conteúdo estudado","Continuar de"];const rows=db.records.map(r=>[r.date,sub(r.s)?.name||r.s,(Number(r.seconds||0)/60).toFixed(2),r.type,r.content||"",r.next||""]);const csv=[head,...rows].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(";")).join("\n");download("prf-juca-registros.csv","text/csv;charset=utf-8",csv);toast("CSV exportado.")}
 function backup(){download("prf-juca-backup.json","application/json",JSON.stringify(db,null,2));toast("Backup criado.")}
 function download(name,type,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff",text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function flashcards(c){
+const cards=db.flashcards||[],decks=[...new Set(cards.map(x=>x.deck||"Geral"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+if(flashIndex>=cards.length)flashIndex=Math.max(0,cards.length-1);
+const filtered=flashFilter==="all"?cards:cards.filter(x=>(x.deck||"Geral")===flashFilter);
+if(flashIndex>=filtered.length)flashIndex=Math.max(0,filtered.length-1);
+const active=filtered[flashIndex];
+const known=cards.filter(x=>x.status==="known").length,review=cards.filter(x=>x.status==="review").length;
+c.innerHTML='<div class="page-head"><div><span class="eyebrow">MEMORIZAÇÃO ATIVA</span><h1>Flashcards</h1><p>Crie seus próprios cards ou importe uma coleção. Estude por repetição e marque o que precisa voltar para revisão.</p></div><div class="page-actions"><button class="btn" data-action="flash-import">Importar arquivo</button><button class="btn btn-primary" data-action="flash-new">+ Novo flashcard</button><input id="flash-file" type="file" accept=".json,.csv,.txt,.tsv" hidden></div></div>'+
+'<div class="kpis"><div class="kpi"><span>Total de cards</span><b>'+cards.length+'</b></div><div class="kpi"><span>Conhecidos</span><b>'+known+'</b></div><div class="kpi"><span>Para revisar</span><b>'+review+'</b></div><div class="kpi"><span>Baralhos</span><b>'+decks.length+'</b></div></div>'+
+'<div class="flash-layout"><section class="panel flash-study"><div class="panel-head"><div><span class="section-kicker">MODO ESTUDO</span><h2>'+(active?"Card "+(flashIndex+1)+" de "+filtered.length:"Seu baralho está vazio")+'</h2></div><select id="flash-deck"><option value="all">Todos os baralhos</option>'+decks.map(d=>'<option value="'+esc(d)+'" '+(flashFilter===d?"selected":"")+'>'+esc(d)+'</option>').join("")+'</select></div>'+
+(active?'<button class="flash-card '+(flashFlipped?"flipped":"")+'" data-action="flash-flip"><span class="flash-face front"><small>FRENTE</small><strong>'+esc(active.front)+'</strong><em>Clique para virar</em></span><span class="flash-face back"><small>VERSO</small><strong>'+esc(active.back)+'</strong><em>Clique para voltar</em></span></button><div class="flash-actions"><button class="btn" data-action="flash-prev">← Anterior</button><button class="btn btn-danger" data-action="flash-review">↻ Revisar</button><button class="btn btn-primary" data-action="flash-known">✓ Sei</button><button class="btn" data-action="flash-next">Próximo →</button></div><div class="flash-meta"><span>Baralho: <b>'+esc(active.deck||"Geral")+'</b></span><span>Revisões: <b>'+(active.reviews||0)+'</b></span></div>':'<div class="flash-empty"><div class="flash-empty-icon">▣</div><h3>Comece seu primeiro baralho</h3><p>Crie um flashcard ou importe um arquivo com frente e verso.</p><button class="btn btn-primary" data-action="flash-new">Criar flashcard</button></div>')+
+'</section><section class="panel flash-create"><div class="panel-head"><div><span class="section-kicker">CRIAR</span><h2>Novo flashcard</h2></div></div><div class="flash-form">'+field("Baralho",'<input id="fc-deck" value="Geral" placeholder="Ex.: Legislação de Trânsito">')+field("Frente",'<textarea id="fc-front" placeholder="Ex.: Qual é a velocidade máxima..."></textarea>',true)+field("Verso",'<textarea id="fc-back" placeholder="Digite a resposta objetiva, artigo, conceito ou explicação."></textarea>',true)+'</div><div class="form-actions"><button class="btn btn-primary" data-action="flash-create">Adicionar flashcard</button></div><div class="import-help"><b>Importação rápida</b><span>JSON: [{"front":"...","back":"...","deck":"..."}]</span><span>CSV/TSV: colunas <b>front;back;deck</b></span><span>TXT: uma frente e verso por linha, separados por <b>||</b> ou TAB.</span></div></section></div>'+
+'<section class="panel"><div class="panel-head"><div><span class="section-kicker">BANCO DE CARDS</span><h2>'+cards.length+' flashcard(s)</h2></div><button class="link" data-action="flash-clear">Limpar banco</button></div><div class="flash-table"><div class="flash-row flash-head"><span>Baralho</span><span>Frente</span><span>Verso</span><span>Status</span><span>Ações</span></div>'+
+(cards.length?cards.map(x=>'<div class="flash-row"><span><b>'+esc(x.deck||"Geral")+'</b></span><span>'+esc(x.front)+'</span><span>'+esc(x.back)+'</span><span><em class="status '+(x.status==="known"?"known":"review")+'">'+(x.status==="known"?"SEI":"REVISAR")+'</em></span><span><button class="btn btn-sm" data-flash-edit="'+x.id+'">Editar</button> <button class="btn btn-sm btn-danger" data-flash-delete="'+x.id+'">Excluir</button></span></div>').join(""):'<div class="empty">Nenhum flashcard cadastrado.</div>')+
+'</div></section>';
+bindFlashEvents(c);
+}
+function bindFlashEvents(c){
+const file=c.querySelector("#flash-file");
+c.querySelector('[data-action="flash-import"]')?.addEventListener("click",()=>file?.click());
+file?.addEventListener("change",e=>{const f=e.target.files?.[0];if(f)importFlashFile(f);e.target.value=""});
+c.querySelector('[data-action="flash-create"]')?.addEventListener("click",createFlashcard);
+c.querySelector('[data-action="flash-new"]')?.addEventListener("click",()=>c.querySelector("#fc-front")?.focus());
+c.querySelector('[data-action="flash-flip"]')?.addEventListener("click",()=>{flashFlipped=!flashFlipped;render()});
+c.querySelector('[data-action="flash-prev"]')?.addEventListener("click",()=>{flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;render()});
+c.querySelector('[data-action="flash-next"]')?.addEventListener("click",()=>{const n=(flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter)).length;flashIndex=n?((flashIndex+1)%n):0;flashFlipped=false;render()});
+c.querySelector('[data-action="flash-known"]')?.addEventListener("click",()=>markFlash("known"));
+c.querySelector('[data-action="flash-review"]')?.addEventListener("click",()=>markFlash("review"));
+c.querySelector('[data-action="flash-clear"]')?.addEventListener("click",()=>{if(db.flashcards.length&&confirm("Excluir todos os flashcards?")){db.flashcards=[];flashIndex=0;saveDB();render()}});
+c.querySelector("#flash-deck")?.addEventListener("change",e=>{flashFilter=e.target.value;flashIndex=0;flashFlipped=false;render()});
+$("[data-flash-delete]",c).forEach(b=>b.addEventListener("click",()=>deleteFlashcard(b.dataset.flashDelete)));
+$("[data-flash-edit]",c).forEach(b=>b.addEventListener("click",()=>editFlashcard(b.dataset.flashEdit)));
+}
+function createFlashcard(){
+const front=$("#fc-front")?.value.trim(),back=$("#fc-back")?.value.trim(),deck=$("#fc-deck")?.value.trim()||"Geral";
+if(!front||!back)return toast("Preencha frente e verso.");
+db.flashcards.push({id:uid(),front,back,deck,status:"review",reviews:0,createdAt:Date.now(),updatedAt:Date.now()});
+saveDB();flashIndex=db.flashcards.length-1;flashFilter=deck;flashFlipped=false;toast("Flashcard criado.");render();
+}
+function markFlash(status){
+const cards=flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter),x=cards[flashIndex];
+if(!x)return;
+x.status=status;x.reviews=(x.reviews||0)+1;x.updatedAt=Date.now();saveDB();
+if(status==="known"){const n=cards.length;flashIndex=n?((flashIndex+1)%n):0}flashFlipped=false;render();
+}
+function deleteFlashcard(id){if(!confirm("Excluir este flashcard?"))return;db.flashcards=db.flashcards.filter(x=>x.id!==id);flashIndex=0;saveDB();toast("Flashcard excluído.");render()}
+function editFlashcard(id){
+const x=db.flashcards.find(c=>c.id===id);if(!x)return;
+const deck=prompt("Baralho:",x.deck||"Geral");if(deck===null)return;
+const front=prompt("Frente:",x.front);if(front===null)return;
+const back=prompt("Verso:",x.back);if(back===null)return;
+x.deck=deck.trim()||"Geral";x.front=front.trim()||x.front;x.back=back.trim()||x.back;x.updatedAt=Date.now();saveDB();toast("Flashcard atualizado.");render();
+}
+function parseCSVLine(line,sep){
+const out=[];let cur="",q=false;
+for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++}else q=!q}else if(ch===sep&&!q){out.push(cur.trim());cur=""}else cur+=ch}
+out.push(cur.trim());return out;
+}
+function importFlashFile(file){
+const reader=new FileReader();
+reader.onload=()=>{try{
+const text=String(reader.result||"").replace(/^\uFEFF/,""),name=file.name.toLowerCase();let imported=[];
+if(name.endsWith(".json")){
+const data=JSON.parse(text),arr=Array.isArray(data)?data:(Array.isArray(data.cards)?data.cards:[]);
+imported=arr.map(x=>({front:String(x.front??x.pergunta??x.question??"").trim(),back:String(x.back??x.resposta??x.answer??"").trim(),deck:String(x.deck??x.baralho??"Geral").trim()||"Geral"})).filter(x=>x.front&&x.back);
+}else if(name.endsWith(".csv")||name.endsWith(".tsv")){
+const lines=text.split(/\r?\n/).filter(Boolean),sep=name.endsWith(".tsv")?"\t":(lines[0]?.includes(";")?";":",");
+const header=parseCSVLine(lines.shift()||"",sep).map(x=>x.toLowerCase());
+let fi=header.findIndex(x=>["front","frente","pergunta","question"].includes(x)),bi=header.findIndex(x=>["back","verso","resposta","answer"].includes(x)),di=header.findIndex(x=>["deck","baralho"].includes(x));
+if(fi<0)fi=0;if(bi<0)bi=1;
+imported=lines.map(line=>{const a=parseCSVLine(line,sep);return{front:String(a[fi]||"").trim(),back:String(a[bi]||"").trim(),deck:String(di>=0?a[di]:"Geral").trim()||"Geral"}}).filter(x=>x.front&&x.back);
+}else{
+imported=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{let p=line.split("||");if(p.length<2)p=line.split("\t");return{front:(p[0]||"").trim(),back:(p.slice(1).join("||")||"").trim(),deck:"Geral"}}).filter(x=>x.front&&x.back);
+}
+if(!imported.length)return toast("Nenhum flashcard válido foi encontrado.");
+const now=Date.now();db.flashcards.push(...imported.map(x=>({...x,id:uid(),status:"review",reviews:0,createdAt:now,updatedAt:now})));
+saveDB();flashFilter="all";flashIndex=Math.max(0,db.flashcards.length-imported.length);toast(imported.length+" flashcard(s) importado(s).");render();
+}catch(err){toast("Não foi possível importar o arquivo. Confira o formato.")}};
+reader.readAsText(file);
+}
 function plano(c){
 const totalWeight=D.subjects.reduce((a,s)=>a+s.strategicWeight,0),week=db.settings.weeklyGoal;
 const rows=[...D.subjects].sort((a,b)=>b.strategicWeight-a.strategicWeight).map(s=>{const planned=Math.round(week*s.strategicWeight/totalWeight),actual=total(r=>r.s===s.id)/60,td=s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length;return{s,planned,actual,td}});
