@@ -74,12 +74,25 @@ async function loadSiteMedia(){
   }catch(e){}
 }
 function applySiteMedia(){
-  if(siteMedia.background) document.body.style.setProperty("--prf-site-bg","url('"+siteMedia.background+"')");
+  if(siteMedia.background){
+    document.body.style.setProperty("--prf-site-bg","url(\""+siteMedia.background+"\")");
+    document.body.classList.add("has-site-background");
+    document.body.style.backgroundImage="linear-gradient(rgba(2,9,18,.78),rgba(2,9,18,.88)),url(\""+siteMedia.background+"\")";
+    document.body.style.backgroundSize="cover";
+    document.body.style.backgroundPosition="center top";
+    document.body.style.backgroundAttachment="fixed";
+  }else{
+    document.body.classList.remove("has-site-background");
+    document.body.style.removeProperty("background-image");
+    document.body.style.removeProperty("background-size");
+    document.body.style.removeProperty("background-position");
+    document.body.style.removeProperty("background-attachment");
+  }
   const hero=$("#page .hero-visual img");
   if(hero&&siteMedia.hero) hero.src=siteMedia.hero;
   const banner=$("#page .site-promo");
   if(banner&&siteMedia.banner){
-    banner.style.backgroundImage="linear-gradient(90deg,rgba(3,12,24,.96),rgba(3,12,24,.48)),url('"+siteMedia.banner+"')";
+    banner.style.backgroundImage="linear-gradient(90deg,rgba(3,12,24,.96),rgba(3,12,24,.48)),url(\""+siteMedia.banner+"\")";
     banner.classList.add("has-media");
   }
 }
