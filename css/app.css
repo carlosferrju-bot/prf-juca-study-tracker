@@ -194,3 +194,28 @@ body{background:radial-gradient(circle at 70% 8%,rgba(0,113,190,.12),transparent
 @media(max-width:1100px){.perf-hero-mark{right:8%}.perf-bottom-grid{grid-template-columns:1fr}.perf-toolbar{flex-wrap:wrap}.perf-toolbar .perf-tabs{width:100%;flex-basis:100%}}
 @media(max-width:700px){.perf-hero-copy h1{font-size:34px}.perf-hero{min-height:120px}.perf-hero-mark{display:none}.perf-kpis{grid-template-columns:1fr 1fr}.perf-line-chart{height:185px}.perf-donut .donut-row{flex-direction:column}.perf-range{flex:1}.perf-tabs{overflow:auto}.perf-tabs button{min-width:130px}.perf-table-wrap{overflow-x:auto}}
 @media(max-width:500px){.perf-kpis{grid-template-columns:1fr}.perf-hero-copy p{font-size:11px}}
+
+/* PERFORMANCE FIX — isolamento da página */
+#page.performance-page{display:block;width:100%;max-width:none;box-sizing:border-box;color:#eef7ff}
+#page.performance-page,#page.performance-page *{box-sizing:border-box}
+#page.performance-page .perf-kpis{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important;width:100%!important;margin:18px 0!important}
+#page.performance-page .perf-kpi{display:flex!important;align-items:center!important;min-width:0!important;width:auto!important}
+#page.performance-page .perf-main-grid{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)!important;gap:14px!important}
+#page.performance-page .perf-bottom-grid{display:grid!important;grid-template-columns:minmax(0,1.55fr) minmax(280px,.65fr)!important;gap:14px!important}
+#page.performance-page .perf-toolbar{display:flex!important;align-items:center!important}
+#page.performance-page .perf-tabs{display:flex!important;align-items:stretch!important}
+#page.performance-page .perf-table-wrap{display:block!important;width:100%!important;overflow-x:auto!important}
+#page.performance-page .perf-table-wrap table{display:table!important;width:100%!important;border-collapse:collapse!important}
+#page.performance-page .perf-table-wrap thead{display:table-header-group!important}
+#page.performance-page .perf-table-wrap tbody{display:table-row-group!important}
+#page.performance-page .perf-table-wrap tr{display:table-row!important}
+#page.performance-page .perf-table-wrap th,#page.performance-page .perf-table-wrap td{display:table-cell!important}
+@media(max-width:1100px){
+ #page.performance-page .perf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #page.performance-page .perf-main-grid,#page.performance-page .perf-bottom-grid{grid-template-columns:1fr!important}
+}
+@media(max-width:650px){
+ #page.performance-page .perf-kpis{grid-template-columns:1fr!important}
+ #page.performance-page .perf-toolbar{flex-wrap:wrap!important}
+ #page.performance-page .perf-tabs{width:100%!important;overflow:auto!important}
+}
