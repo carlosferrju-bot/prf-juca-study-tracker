@@ -60,9 +60,27 @@ c.innerHTML='<div class="eyebrow">PLANEJAMENTO SEMANAL</div><h1 class="h1">Crono
  '<button class="btn primary" data-study="'+p.a.id+'">Registrar 90 min</button></div>';
 }).join("")+'</div>'+
 '<div class="card" style="margin-top:16px"><div class="subject-head"><div><h3>Meu registro de cronograma</h3><small>Histórico dos blocos de estudo registrados neste cronograma.</small></div><span class="pill">'+db.study.length+' registros</span></div>'+
-(db.study.length?'<div class="table-wrap" style="margin-top:12px"><table class="table"><thead><tr><th>Data</th><th>Disciplina</th><th>Tempo</th></tr></thead><tbody>'+db.study.slice().reverse().slice(0,20).map(x=>{const s=D.subjects.find(z=>z.id===x.s);return '<tr><td>'+new Date(x.date).toLocaleDateString("pt-BR")+'</td><td>'+esc(s?s.name:x.s)+'</td><td>'+fmtMin(x.min)+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty" style="margin-top:12px">Nenhum bloco registrado ainda. Clique em “Registrar 90 min” no dia estudado.</div>')+
+(db.study.length?'<div class="table-wrap" style="margin-top:12px"><table class="table"><thead><tr><th>Data</th><th>Disciplina</th><th>Tempo</th><th>Ações</th></tr></thead><tbody>'+db.study.slice().reverse().slice(0,20).map(x=>{const idx=db.study.indexOf(x),s=D.subjects.find(z=>z.id===x.s);return '<tr><td>'+new Date(x.date).toLocaleDateString("pt-BR")+'</td><td>'+esc(s?s.name:x.s)+'</td><td>'+fmtMin(x.min)+'</td><td><button class="btn" data-edit-study="'+idx+'">Editar</button> <button class="btn" data-delete-study="'+idx+'">Excluir</button></td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty" style="margin-top:12px">Nenhum bloco registrado ainda. Clique em “Registrar 90 min” no dia estudado.</div>')+
 '</div>';
 c.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{db.study.push({date:new Date().toISOString(),s:b.dataset.study,min:90});save();toast("Bloco registrado no histórico")});
+c.querySelectorAll("[data-edit-study]").forEach(b=>b.onclick=()=>{
+ const i=Number(b.dataset.editStudy),x=db.study[i]; if(!x)return;
+ const s=D.subjects.find(z=>z.id===x.s);
+ const list=D.subjects.map((z,n)=>(n+1)+". "+z.name).join("\n");
+ const choice=prompt("Escolha a disciplina pelo número:\n\n"+list+"\n\nAtual: "+(s?s.name:x.s),String(Math.max(1,D.subjects.findIndex(z=>z.id===x.s)+1)));
+ const n=Number(choice); if(!Number.isInteger(n)||n<1||n>D.subjects.length)return;
+ const min=Number(prompt("Tempo estudado (minutos):",String(x.min)));
+ if(!Number.isFinite(min)||min<=0)return;
+ const date=prompt("Data (AAAA-MM-DD):",new Date(x.date).toISOString().slice(0,10));
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date||""))return;
+ db.study[i]={...x,s:D.subjects[n-1].id,min,date:new Date(date+"T12:00:00").toISOString()};
+ save();toast("Registro atualizado");
+});
+c.querySelectorAll("[data-delete-study]").forEach(b=>b.onclick=()=>{
+ const i=Number(b.dataset.deleteStudy); if(!db.study[i])return;
+ if(!confirm("Excluir este registro do cronograma? Esta ação não pode ser desfeita."))return;
+ db.study.splice(i,1); save(); toast("Registro excluído");
+});
 }function edital(c){
 let ts=topicStats();
 const labels=["Estudo","Resumo","Revisão","Simulado"];
