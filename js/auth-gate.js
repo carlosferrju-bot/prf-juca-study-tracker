@@ -124,7 +124,7 @@ async function hydrateSession(){
   window.dispatchEvent(new CustomEvent("prf-auth-ready"));
 }
 function showBlockedState(profile){
-  setBodyMode();const labels={pending:["Aguardando aprovação","Seu cadastro foi recebido. Aguarde a liberação pelo administrador do PRF JUCA."],denied:["Acesso negado","Seu cadastro não foi autorizado. Procure o administrador caso precise solicitar revisão."],blocked:["Acesso bloqueado","Seu acesso foi temporariamente bloqueado pelo administrador."]};
+  setBodyMode();const labels={pending:["Aguardando aprovação","Seu cadastro foi recebido. Aguarde a liberação pelo administrador do PRF JUCA."],suspended:["Acesso suspenso","Seu acesso foi suspenso temporariamente pelo administrador. Seus dados e estudos foram preservados."],denied:["Acesso negado","Seu cadastro não foi autorizado. Procure o administrador caso precise solicitar revisão."],blocked:["Acesso bloqueado","Seu acesso foi temporariamente bloqueado pelo administrador."]};
   const [title,text]=labels[profile.status]||labels.pending;document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Aprovação</span></div></div><span class="auth-kicker">STATUS DA CONTA</span><h1 class="auth-title">${title}</h1><div class="auth-status">${esc(text)}</div><button class="auth-secondary" id="auth-logout">Sair</button></section></div>`;
   document.getElementById("auth-logout").onclick=()=>client.auth.signOut().finally(()=>location.reload());
 }
