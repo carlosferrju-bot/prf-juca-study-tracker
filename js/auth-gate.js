@@ -34,52 +34,6 @@ function injectStyles(){
 }
 function setBodyMode(){document.body.classList.add("auth-mode")}
 function setMessage(root,msg,type=""){const el=root.querySelector("#auth-message");if(el){el.className="auth-msg"+(type?" "+type:"");el.textContent=msg||"";el.style.display=msg?"block":"none"}}
-function getRecoveryToken(){
-  try{
-    const params=new URLSearchParams(location.search);
-    const q=params.get("token")||params.get("resetToken");
-    if(q)return q;
-    const hash=(location.hash||"").replace(/^#/,"");
-    if(hash){
-      const hp=new URLSearchParams(hash);
-      return hp.get("token")||hp.get("resetToken")||null;
-    }
-  }catch(e){}
-  return null;
-}
-function renderResetPassword(token){
-  screenMode="reset";setBodyMode();
-  const root=document.getElementById("app");
-  root.innerHTML=`<div class="auth-wrap"><section class="auth-card">
-    <div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Recuperação de acesso</span></div></div>
-    <span class="auth-kicker">NOVA SENHA</span>
-    <h1 class="auth-title">Crie uma nova senha</h1>
-    <p class="auth-sub">Digite sua nova senha para recuperar o acesso ao PRF JUCA.</p>
-    <form id="reset-form" class="auth-grid">
-      <div class="auth-field"><label>Nova senha</label><input id="reset-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mínimo: 8 caracteres"></div>
-      <div class="auth-field"><label>Confirmar nova senha</label><input id="reset-password2" type="password" required minlength="8" autocomplete="new-password" placeholder="Repita a nova senha"></div>
-      <button class="auth-submit" type="submit">Salvar nova senha</button>
-    </form>
-    <button class="auth-secondary" id="reset-back" type="button">Voltar para o login</button>
-    <div id="auth-message" class="auth-msg" style="display:none"></div>
-  </section></div>`;
-  root.querySelector("#reset-back").onclick=()=>{history.replaceState({},document.title,location.pathname);renderAuth("login")};
-  root.querySelector("#reset-form").onsubmit=async e=>{
-    e.preventDefault();if(busy)return;busy=true;setMessage(root,"","");
-    const password=root.querySelector("#reset-password").value;
-    const password2=root.querySelector("#reset-password2").value;
-    try{
-      if(password.length<8)throw new Error("Use uma senha com pelo menos 8 caracteres.");
-      if(password!==password2)throw new Error("As senhas não conferem.");
-      await client.auth.resetPassword({newPassword:password,token});
-      setMessage(root,"Senha alterada com sucesso. Você já pode entrar com a nova senha.","ok");
-      root.querySelector("#reset-form").reset();
-      setTimeout(()=>{history.replaceState({},document.title,location.pathname);renderAuth("login","Senha alterada com sucesso. Entre com sua nova senha.","ok")},900);
-    }catch(err){
-      setMessage(root,err?.message||"Não foi possível alterar a senha. Solicite uma nova recuperação.","error");
-    }finally{busy=false}
-  };
-}
 function renderAuth(mode="login",message="",type=""){
   screenMode=mode;setBodyMode();
   const root=document.getElementById("app");
@@ -117,7 +71,7 @@ function renderForgot(){
     <div id="auth-message" class="auth-msg" style="display:none"></div>
   </section></div>`;
   root.querySelector("#back-login").onclick=()=>renderAuth("login");
-  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{await client.auth.requestPasswordReset({email,redirectTo:(location.origin+(location.pathname||"/app")).replace(/\/$/,"")});setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
+  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{await client.auth.requestPasswordReset({email,redirectTo:location.origin});setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
 }
 async function submitAuth(e){
   e.preventDefault();if(busy)return;busy=true;const root=document.getElementById("app");
@@ -227,8 +181,6 @@ async function boot(){
     const mod=await import("https://esm.sh/@neon/neon-js?bundle");
     client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
     window.PRFCLOUD.client=client;
-    const recoveryToken=getRecoveryToken();
-    if(recoveryToken){renderResetPassword(recoveryToken);return}
     await hydrateSession();
   }catch(err){
     document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Estudos</span></div></div><span class="auth-kicker">ERRO DE CONFIGURAÇÃO</span><h1 class="auth-title">Não foi possível conectar ao banco</h1><div class="auth-status">${esc(err?.message||"Falha ao carregar o cliente de autenticação.")}</div></section></div>`;
