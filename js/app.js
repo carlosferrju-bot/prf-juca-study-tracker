@@ -3,6 +3,14 @@ const D=window.PRF_EDITAL;
 const KEY="prfJucaStudyV5",TKEY=KEY+":timer";
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const richHTML=v=>{
+  const raw=String(v??"");
+  const ta=document.createElement("textarea");ta.innerHTML=raw;
+  const tpl=document.createElement("template");tpl.innerHTML=ta.value;
+  tpl.content.querySelectorAll("script,style,iframe,object,embed,form,link,meta").forEach(n=>n.remove());
+  tpl.content.querySelectorAll("*").forEach(n=>{[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==="href"||a.name==="src")&&/^javascript:/i.test(a.value)))n.removeAttribute(a.name)})});
+  return tpl.innerHTML||esc(raw).replace(/\n/g,"<br>");
+};
 const uid=()=>crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const today=()=>new Date().toISOString().slice(0,10);
 const moneyTime=m=>{m=Math.max(0,Number(m)||0);return Math.floor(m/60)+"h "+String(Math.round(m%60)).padStart(2,"0")+"min"};
@@ -71,7 +79,7 @@ function renderFlashFullscreen(){
 const el=document.querySelector(".flash-fullscreen"),shell=document.querySelector("#flash-fs-shell");if(!el||!shell)return;
 const cards=flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter);if(!cards.length){closeFlashFullscreen();return;}
 if(flashIndex>=cards.length)flashIndex=0;const x=cards[flashIndex];
-shell.innerHTML="<header class=\"flash-fs-head\"><div><span>PRF JUCA · JUCA MENTOR</span><b>Modo de estudo em tela cheia</b></div><button class=\"flash-fs-exit\" data-fs-exit>✕ Sair</button></header><main class=\"flash-fs-main\"><div class=\"flash-fs-counter\">CARD "+(flashIndex+1)+" DE "+cards.length+" · "+esc(x.deck||"GERAL")+"</div><button class=\"flash-fs-card "+(flashFlipped?"flipped":"")+"\" data-fs-flip><span class=\"flash-fs-face flash-fs-front\"><small>FRENTE</small><strong>"+esc(x.front)+"</strong><em>Clique ou pressione ESPAÇO para virar</em></span><span class=\"flash-fs-face flash-fs-back\"><small>VERSO</small><strong>"+esc(x.back)+"</strong><em>Agora avalie sua memória</em></span></button><div class=\"flash-fs-actions\"><button class=\"btn\" data-fs-prev>← Anterior</button><button class=\"btn btn-danger\" data-fs-review>↻ Revisar</button><button class=\"btn btn-primary\" data-fs-known>✓ Sei</button><button class=\"btn\" data-fs-next>Próximo →</button></div><div class=\"flash-fs-hint\">Atalhos: <b>Espaço</b> vira o card · <b>←/→</b> navegam · <b>R</b> revisar · <b>K</b> sei · <b>Esc</b> sair</div></main>";
+shell.innerHTML="<header class=\"flash-fs-head\"><div><span>PRF JUCA · JUCA MENTOR</span><b>Modo de estudo em tela cheia</b></div><button class=\"flash-fs-exit\" data-fs-exit>✕ Sair</button></header><main class=\"flash-fs-main\"><div class=\"flash-fs-counter\">CARD "+(flashIndex+1)+" DE "+cards.length+" · "+esc(x.deck||"GERAL")+"</div><button class=\"flash-fs-card "+(flashFlipped?"flipped":"")+"\" data-fs-flip><span class=\"flash-fs-face flash-fs-front\"><small>FRENTE</small><strong>"+richHTML(x.front)+"</strong><em>Clique ou pressione ESPAÇO para virar</em></span><span class=\"flash-fs-face flash-fs-back\"><small>VERSO</small><strong>"+richHTML(x.back)+"</strong><em>Agora avalie sua memória</em></span></button><div class=\"flash-fs-actions\"><button class=\"btn\" data-fs-prev>← Anterior</button><button class=\"btn btn-danger\" data-fs-review>↻ Revisar</button><button class=\"btn btn-primary\" data-fs-known>✓ Sei</button><button class=\"btn\" data-fs-next>Próximo →</button></div><div class=\"flash-fs-hint\">Atalhos: <b>Espaço</b> vira o card · <b>←/→</b> navegam · <b>R</b> revisar · <b>K</b> sei · <b>Esc</b> sair</div></main>";
 shell.querySelector("[data-fs-exit]").onclick=closeFlashFullscreen;shell.querySelector("[data-fs-flip]").onclick=()=>{flashFlipped=!flashFlipped;renderFlashFullscreen()};shell.querySelector("[data-fs-prev]").onclick=()=>{flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;renderFlashFullscreen()};shell.querySelector("[data-fs-next]").onclick=()=>{flashIndex=(flashIndex+1)%cards.length;flashFlipped=false;renderFlashFullscreen()};shell.querySelector("[data-fs-known]").onclick=()=>{markFlash("known");renderFlashFullscreen()};shell.querySelector("[data-fs-review]").onclick=()=>{markFlash("review");renderFlashFullscreen()};
 }
 if(!window.__jucaFlashKeys){window.__jucaFlashKeys=true;document.addEventListener("keydown",e=>{if(!document.querySelector(".flash-fullscreen"))return;if(e.key==="Escape"){closeFlashFullscreen();return}if(e.target.matches("input,textarea,select"))return;if(e.code==="Space"){e.preventDefault();flashFlipped=!flashFlipped;renderFlashFullscreen()}else if(e.key==="ArrowLeft"){flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;renderFlashFullscreen()}else if(e.key==="ArrowRight"){const n=(flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter)).length;flashIndex=n?((flashIndex+1)%n):0;flashFlipped=false;renderFlashFullscreen()}else if(e.key.toLowerCase()==="r"){markFlash("review");renderFlashFullscreen()}else if(e.key.toLowerCase()==="k"){markFlash("known");renderFlashFullscreen()}});document.addEventListener("fullscreenchange",()=>{const el=document.querySelector(".flash-fullscreen");if(el&&document.fullscreenElement!==el){el.remove();flashFlipped=false}})}
@@ -110,13 +118,24 @@ $("[data-flash-edit]",c).forEach(b=>b.addEventListener("click",()=>editFlashcard
 if(!window.__jucaFlashEditorDelegation){
 window.__jucaFlashEditorDelegation=true;
 document.addEventListener("click",e=>{
-  const target=e.target.closest?.("[data-action=\\\"flash-new\\\"], [data-flash-editor-close], [data-flash-editor-cancel], [data-flash-editor-save], [data-flash-preview]");
+  const target=e.target.closest?.("[data-action], [data-flash-editor-close], [data-flash-editor-cancel], [data-flash-editor-save], [data-flash-preview], [data-flash-delete], [data-flash-edit]");
   if(!target)return;
-  if(target.matches("[data-action=\\\"flash-new\\\"]")){e.preventDefault();e.stopPropagation();openFlashEditor();return;}
-  if(target.matches("[data-flash-editor-close], [data-flash-editor-cancel]")){e.preventDefault();e.stopPropagation();closeFlashEditor();return;}
-  if(target.matches("[data-flash-editor-save]")){e.preventDefault();e.stopPropagation();saveFlashEditor();return;}
-  if(target.matches("[data-flash-preview]")){e.preventDefault();e.stopPropagation();document.querySelector(".flash-editor-modal")?.classList.toggle("previewing");return;}
-},true);
+  const action=target.dataset.action;
+  if(action==="flash-new"){e.preventDefault();openFlashEditor();return}
+  if(action==="flash-import"){e.preventDefault();document.querySelector("#flash-file")?.click();return}
+  if(action==="flash-fullscreen"){e.preventDefault();openFlashFullscreen();return}
+  if(action==="flash-flip"){e.preventDefault();flashFlipped=!flashFlipped;render();return}
+  if(action==="flash-prev"){e.preventDefault();flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;render();return}
+  if(action==="flash-next"){e.preventDefault();const n=(flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter)).length;flashIndex=n?((flashIndex+1)%n):0;flashFlipped=false;render();return}
+  if(action==="flash-known"){e.preventDefault();markFlash("known");return}
+  if(action==="flash-review"){e.preventDefault();markFlash("review");return}
+  if(action==="flash-clear"){e.preventDefault();if(db.flashcards.length&&confirm("Excluir todos os flashcards?")){db.flashcards=[];flashIndex=0;saveDB();render()}return}
+  if(target.matches("[data-flash-delete]")){e.preventDefault();deleteFlashcard(target.dataset.flashDelete);return}
+  if(target.matches("[data-flash-edit]")){e.preventDefault();editFlashcard(target.dataset.flashEdit);return}
+  if(target.matches("[data-flash-editor-close], [data-flash-editor-cancel]")){e.preventDefault();closeFlashEditor();return}
+  if(target.matches("[data-flash-editor-save]")){e.preventDefault();saveFlashEditor();return}
+  if(target.matches("[data-flash-preview]")){e.preventDefault();document.querySelector(".flash-editor-modal")?.classList.toggle("previewing");return}
+});
 }
 function openFlashEditor(id=null){
 const x=id?db.flashcards.find(c=>c.id===id):null;
