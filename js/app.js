@@ -35,8 +35,20 @@ activateContest(db.settings?.contestId||"prf",false);
 let view="dashboard",editing=null,modal=null,timer=loadTimer(),timerTick=null,flashIndex=0,flashFlipped=false,flashFilter="all",flashFontScale=1;
 function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x?.settings&&Array.isArray(x.records)){x.topics=x.topics||{};x.flashcards=Array.isArray(x.flashcards)?x.flashcards:[];x.contestTopics=x.contestTopics||{};return x}}catch(e){}return{settings:{...defaults,contestId:"prf"},records:[],topics:{},contestTopics:{},flashcards:[]}}
 function saveDB(){
-  localStorage.setItem(KEY,JSON.stringify(db));
-  if(window.PRFCLOUD?.scheduleSave) window.PRFCLOUD.scheduleSave(db);
+  try{
+    localStorage.setItem(KEY,JSON.stringify(db));
+  }catch(e){
+    console.error("JUCA MENTOR: falha ao salvar localmente",e);
+    throw new Error("Não foi possível salvar o registro neste navegador.");
+  }
+  try{
+    if(window.PRFCLOUD?.scheduleSave){
+      const result=window.PRFCLOUD.scheduleSave(db);
+      if(result&&typeof result.catch==="function") result.catch(e=>console.warn("JUCA MENTOR: sincronização em nuvem falhou; registro mantido localmente.",e));
+    }
+  }catch(e){
+    console.warn("JUCA MENTOR: sincronização em nuvem falhou; registro mantido localmente.",e);
+  }
 }
 function loadTimer(){try{return JSON.parse(localStorage.getItem(TKEY))||{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0}}}
 function saveTimer(){const x={...timer};delete x.interval;localStorage.setItem(TKEY,JSON.stringify(x))}
@@ -227,7 +239,16 @@ function recordEvents(e){const a=e.target.closest("[data-action]");if(a){const x
 function addRecord(){
 const min=Number($("#rf-min").value);if(!Number.isFinite(min)||min<0)return toast("Informe um tempo válido.");
 const r={id:uid(),date:$("#rf-date").value,s:$("#rf-sub").value,seconds:Math.round(min*60),start:$("#rf-start").value,end:$("#rf-end").value,type:$("#rf-type").value,content:$("#rf-content").value.trim(),next:$("#rf-next").value.trim(),createdAt:Date.now()};
-if(!r.date)return toast("Informe a data.");db.records.push(r);saveDB();toast("Estudo registrado.");render()}
+if(!r.date)return toast("Informe a data.");
+db.records.push(r);
+try{
+  saveDB();
+  toast("Estudo registrado.");
+  render();
+}catch(e){
+  db.records.pop();
+  toast(e?.message||"Não foi possível registrar o estudo.");
+}
 function editRecord(id){const r=db.records.find(x=>x.id===id);if(!r)return;editing=r;modal="edit";renderModal()}
 function renderModal(){const r=editing;$("#modal-root").innerHTML='<div class="modal-backdrop" data-modal-close><div class="modal" onclick="event.stopPropagation()"><h2>Editar registro</h2><p>Você pode corrigir o tempo, a disciplina e o conteúdo sem perder o histórico.</p><div class="form-grid">'+field("Data",'<input id="ef-date" type="date" value="'+esc(r.date)+'">')+field("Disciplina",'<select id="ef-sub">'+D.subjects.map(s=>'<option value="'+s.id+'" '+(s.id===r.s?"selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select>')+field("Tempo líquido (min)",'<input id="ef-min" type="number" min="0" step="0.01" value="'+(Number(r.seconds||0)/60)+'">')+field("Início",'<input id="ef-start" type="time" value="'+esc(r.start||"")+'">')+field("Fim",'<input id="ef-end" type="time" value="'+esc(r.end||"")+'">')+field("Tipo",'<select id="ef-type">'+["Aula","Teoria","Questões","Revisão","Lei seca","Simulado","Leitura"].map(x=>'<option '+(x===r.type?"selected":"")+'>'+x+'</option>').join("")+'</select>')+field("Conteúdo estudado",'<textarea id="ef-content">'+esc(r.content||"")+'</textarea>',true)+field("Continuar a partir de",'<input id="ef-next" value="'+esc(r.next||"")+'">',true)+'</div><div class="form-actions"><button class="btn" data-modal-cancel>Cancelar</button><button class="btn btn-primary" data-modal-save>Salvar alterações</button></div></div></div>';$("#modal-root").querySelector("[data-modal-close]").onclick=()=>{modal=null;editing=null;$("#modal-root").innerHTML=""};$("#modal-root").querySelector("[data-modal-cancel]").onclick=()=>{modal=null;editing=null;$("#modal-root").innerHTML=""};$("#modal-root").querySelector("[data-modal-save]").onclick=saveEdit}
 function saveEdit(){const r=db.records.find(x=>x.id===editing.id);r.date=$("#ef-date").value;r.s=$("#ef-sub").value;r.seconds=Math.round(Math.max(0,Number($("#ef-min").value)||0)*60);r.start=$("#ef-start").value;r.end=$("#ef-end").value;r.type=$("#ef-type").value;r.content=$("#ef-content").value.trim();r.next=$("#ef-next").value.trim();saveDB();modal=null;editing=null;toast("Registro atualizado.");render()}
