@@ -132,39 +132,39 @@ const x=id?db.flashcards.find(c=>c.id===id):null;
 editing=x?{...x}:null;modal={type:"flash-editor",id};renderFlashEditor();
 }
 function flashEditorContent(id){const el=$("#"+id);return el?el.innerHTML.trim():"";}
-let flashSavedRange=null;
+let flashSavedRange=null,flashSavedEditor=null;
 function flashRememberSelection(){
   const sel=window.getSelection();
   if(!sel||!sel.rangeCount)return;
-  const editor=document.querySelector(".flash-editor-modal [contenteditable=true]:focus");
+  let editor=sel.anchorNode?.parentElement?.closest?.("[contenteditable=true]");
+  if(!editor) editor=document.querySelector(".flash-editor-modal [contenteditable=true]:focus");
   if(!editor)return;
   const range=sel.getRangeAt(0);
-  if(editor.contains(range.commonAncestorContainer))flashSavedRange=range.cloneRange();
+  if(editor.contains(range.commonAncestorContainer)){
+    flashSavedEditor=editor;
+    flashSavedRange=range.cloneRange();
+  }
+}
+function flashRestoreSelection(editor){
+  if(!flashSavedRange||flashSavedEditor!==editor)return false;
+  try{const sel=window.getSelection();sel.removeAllRanges();sel.addRange(flashSavedRange);return true}catch(e){return false}
 }
 function flashFormat(cmd,value=null){
-  const editor=document.querySelector(".flash-editor-modal [contenteditable=true]:focus")||document.querySelector(".flash-editor-modal [contenteditable=true]");
+  const editor=flashSavedEditor||document.querySelector(".flash-editor-modal [contenteditable=true]:focus")||document.querySelector(".flash-editor-modal [contenteditable=true]");
   if(!editor)return;
   editor.focus();
-  if(flashSavedRange){
-    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(flashSavedRange);
-  }
+  flashRestoreSelection(editor);
   const map={bold:"bold",italic:"italic",underline:"underline",ul:"insertUnorderedList",highlight:"hiliteColor"};
-  try{
-    document.execCommand(map[cmd]||cmd,false,value||null);
-    flashRememberSelection();
-    editor.dispatchEvent(new Event("input",{bubbles:true}));
-  }catch(e){}
-}
-function renderFlashEditor(){
+  try{document.execCommand(map[cmd]||cmd,false,value||null)}catch(e){}
+  flashRememberSelection();
+  editor.dispatchEvent(new Event("input",{bubbles:true}));
+}function renderFlashEditor(){
 const x=editing||{deck:flashFilter==="all"?"Geral":flashFilter,front:"",back:"",hint:"",source:"",tags:"",note:""},root=$("#modal-root");
 root.innerHTML='<div class="modal-backdrop flash-editor-backdrop"><div class="flash-editor-modal"><header class="flash-editor-head"><div><span class="eyebrow">EDITOR PROFISSIONAL</span><h2>'+(x.id?"Editar flashcard":"Criar flashcard")+'</h2><p>Crie cards rápidos de revisar, com pergunta objetiva, resposta clara e contexto apenas quando necessário.</p></div><button class="btn btn-icon" data-flash-editor-close>×</button></header><div class="flash-editor-meta-main">'+field("Baralho",'<input id="fe-deck" value="'+esc(x.deck||"Geral")+'" placeholder="Ex.: Legislação de Trânsito">')+field("Tags",'<input id="fe-tags" value="'+esc(x.tags||"")+'" placeholder="Ex.: CTB, infrações, penalidades">')+field("Fonte",'<input id="fe-source" value="'+esc(x.source||"")+'" placeholder="Ex.: CTB art. 256 / página / lei">')+'</div><div class="flash-editor-grid"><section class="flash-editor-pane"><div class="flash-editor-pane-head"><div><span>FRENTE</span><b>Pergunta / gatilho de memória</b></div><small>Uma ideia por card</small></div><div class="flash-toolbar"><button type="button" data-fe-cmd="bold"><b>B</b></button><button type="button" data-fe-cmd="italic"><i>I</i></button><button type="button" data-fe-cmd="underline"><u>U</u></button><button type="button" data-fe-cmd="ul">• Lista</button><button type="button" data-fe-cmd="highlight">▰</button></div><div id="fe-front" class="flash-rich-editor" contenteditable="true" spellcheck="true">'+(x.front||"")+'</div><small class="flash-editor-tip">Transforme o tema em uma pergunta específica que exija lembrança ativa.</small></section><section class="flash-editor-pane"><div class="flash-editor-pane-head"><div><span>VERSO</span><b>Resposta + explicação</b></div><small>Objetiva e verificável</small></div><div class="flash-toolbar"><button type="button" data-fe-cmd="bold"><b>B</b></button><button type="button" data-fe-cmd="italic"><i>I</i></button><button type="button" data-fe-cmd="underline"><u>U</u></button><button type="button" data-fe-cmd="ul">• Lista</button><button type="button" data-fe-cmd="highlight">▰</button></div><div id="fe-back" class="flash-rich-editor" contenteditable="true" spellcheck="true">'+(x.back||"")+'</div><small class="flash-editor-tip">Use uma resposta curta; acrescente explicação ou exemplo somente se ajudar.</small></section></div><div class="flash-editor-extra">'+field("Dica",'<input id="fe-hint" value="'+esc(x.hint||"")+'" placeholder="Pista sem entregar a resposta">')+field("Nota pessoal",'<input id="fe-note" value="'+esc(x.note||"")+'" placeholder="Associação, pegadinha, erro comum...">')+'</div><div class="flash-editor-guidance"><b>Princípios:</b> uma ideia por card, pergunta inequívoca, resposta curta, contexto apenas quando necessário. Use formatação somente para destacar o essencial.</div><footer class="flash-editor-actions"><button class="btn btn-danger" data-flash-editor-cancel>Cancelar</button><div><button class="btn" data-flash-preview>Pré-visualizar</button><button class="btn btn-primary" data-flash-editor-save>Salvar card</button></div></footer></div></div>';
 const backdrop=root.querySelector(".flash-editor-backdrop");const closeBtn=root.querySelector("[data-flash-editor-close]");const cancelBtn=root.querySelector("[data-flash-editor-cancel]");const saveBtn=root.querySelector("[data-flash-editor-save]");const previewBtn=root.querySelector("[data-flash-preview]");backdrop?.addEventListener("click",e=>{if(e.target===backdrop)closeFlashEditor()});closeBtn?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();closeFlashEditor()});cancelBtn?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();closeFlashEditor()});saveBtn?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();saveFlashEditor()});previewBtn?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();document.querySelector(".flash-editor-modal")?.classList.toggle("previewing")});
-$("[data-fe-cmd]",root).forEach(b=>{
-  b.addEventListener("mousedown",ev=>{ev.preventDefault();flashRememberSelection()});
-  b.addEventListener("click",ev=>{
-    ev.preventDefault();ev.stopPropagation();
-    flashFormat(b.dataset.feCmd,b.dataset.feCmd==="highlight"?"#173d55":null);
-  });
+$$("[data-fe-cmd]",root).forEach(button=>{
+  button.addEventListener("mousedown",ev=>{ev.preventDefault();ev.stopPropagation();flashRememberSelection()});
+  button.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();flashFormat(button.dataset.feCmd,button.dataset.feCmd==="highlight"?"#173d55":null)});
 });
 root.querySelectorAll("[contenteditable=true]").forEach(e=>{
   e.addEventListener("mouseup",flashRememberSelection);
