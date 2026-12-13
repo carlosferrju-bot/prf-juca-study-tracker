@@ -118,7 +118,7 @@ function admin(c){
     c.querySelector("[data-admin-refresh]")?.addEventListener("click",()=>admin(c),{once:true});
   }).catch(err=>{c.querySelector("#admin-grid").innerHTML='<div class="empty">Falha ao carregar usuários: '+esc(err?.message||"erro desconhecido")+'</div>'});
 }
-function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
+function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media}[view]||dashboard)($("#page"));applySiteMedia();renderTimer();if(modal)openModal(modal)}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
