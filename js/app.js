@@ -66,12 +66,12 @@ $$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
 let siteMedia={};
 async function loadSiteMedia(){
   try{
-    const r=await fetch("/api/site-media",{cache:"no-store"});
+    const r=await fetch("/api/site-media?ts="+Date.now(),{cache:"no-store"});
     if(!r.ok) throw new Error("Falha ao carregar mídias: "+r.status);
     const data=await r.json();
     siteMedia=(data&&typeof data==="object")?data:{};
     applySiteMedia();
-  }catch(e){}
+  }catch(e){console.warn("PRF JUCA media:",e)}
 }
 function applySiteMedia(){
   let bg=document.getElementById("site-background-media");
