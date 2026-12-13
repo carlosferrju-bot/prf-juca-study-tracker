@@ -105,11 +105,31 @@ async function getStudyState(userId){
   const {data,error}=await client.from("study_state").select("state,updated_at").eq("user_id",userId).limit(1);
   if(error)throw error;return data?.[0]||null;
 }
-async function saveStudyState(state){
+async function saveStudyState(state,attempt=0){
   const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");
-  const upd=await client.from("study_state").update({state}).eq("user_id",uid).select();
-  if(upd.error)throw upd.error;
-  if(!upd.data?.length){const ins=await client.from("study_state").insert({user_id:uid,state}).select();if(ins.error)throw ins.error}
+  const payload={user_id:uid,state,updated_at:new Date().toISOString()};
+  const r=await client.from("study_state").upsert(payload,{onConflict:"user_id"}).select();
+  if(r.error){
+    if(attempt<3){await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));return saveStudyState(state,attempt+1)}
+    throw r.error;
+  }
+  window.PRFCLOUD.remoteState=state;
+  try{localStorage.removeItem("prfJucaStudyV5:pendingCloud")}catch(e){}
+  return r.data?.[0]||payload;
+}
+function queueCloudSave(state){
+  try{localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify(state))}catch(e){}
+  clearTimeout(window.__prfCloudSaveTimer);
+  window.__prfCloudSaveTimer=setTimeout(()=>saveStudyState(state).catch(err=>console.error("[PRF JUCA CLOUD SAVE]",err)),650);
+}
+async function flushPendingCloud(){
+  try{
+    const raw=localStorage.getItem("prfJucaStudyV5:pendingCloud");
+    if(!raw)return null;
+    const pending=JSON.parse(raw);
+    await saveStudyState(pending);
+    return pending;
+  }catch(e){console.error("[PRF JUCA CLOUD FLUSH]",e);return null}
 }
 async function hydrateSession(){
   const {data}=await client.auth.getSession();const user=data?.user;
@@ -120,7 +140,10 @@ async function hydrateSession(){
     showBlockedState(profile);return;
   }
   const snap=await getStudyState(user.id);
-  window.PRFCLOUD.profile=profile;window.PRFCLOUD.remoteState=snap?.state||null;window.PRFCLOUD_READY=true;document.body.classList.remove("auth-mode");
+  window.PRFCLOUD.profile=profile;const pending=await flushPendingCloud();
+window.PRFCLOUD.remoteState=pending||snap?.state||null;
+if(pending) try{localStorage.setItem("prfJucaStudyV5",JSON.stringify(pending))}catch(e){}
+window.PRFCLOUD_READY=true;document.body.classList.remove("auth-mode");
   window.dispatchEvent(new CustomEvent("prf-auth-ready"));
 }
 function showBlockedState(profile){
@@ -128,11 +151,12 @@ function showBlockedState(profile){
   const [title,text]=labels[profile.status]||labels.pending;document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Aprovação</span></div></div><span class="auth-kicker">STATUS DA CONTA</span><h1 class="auth-title">${title}</h1><div class="auth-status">${esc(text)}</div><button class="auth-secondary" id="auth-logout">Sair</button></section></div>`;
   document.getElementById("auth-logout").onclick=()=>client.auth.signOut().finally(()=>location.reload());
 }
+window.addEventListener("pagehide",()=>{try{const raw=localStorage.getItem("prfJucaStudyV5");if(raw)localStorage.setItem("prfJucaStudyV5:pendingCloud",raw)}catch(e){}});
 window.PRFCLOUD={
   client:null,profile:null,remoteState:null,
   async loadState(){return window.PRFCLOUD.remoteState},
   async saveState(state){return saveStudyState(state)},
-  scheduleSave(state){clearTimeout(window.__prfCloudSaveTimer);window.__prfCloudSaveTimer=setTimeout(()=>saveStudyState(state).catch(console.error),650)},
+  scheduleSave(state){queueCloudSave(state)},
   async listProfiles(){const r=await client.from("profiles").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;return r.data||[]},
   async listAllStudyStates(){const r=await client.from("study_state").select("user_id,state,updated_at");if(r.error)throw r.error;return r.data||[]},
   async setUserStatus(id,status){const r=await client.from("profiles").update({status}).eq("id",id).select();if(r.error)throw r.error;return r.data?.[0]},
