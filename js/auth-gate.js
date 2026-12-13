@@ -159,6 +159,18 @@ window.PRFCLOUD={
   scheduleSave(state){queueCloudSave(state)},
   async listProfiles(){const r=await client.from("profiles").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;return r.data||[]},
   async listAllStudyStates(){const r=await client.from("study_state").select("user_id,state,updated_at");if(r.error)throw r.error;return r.data||[]},
+  async listCustomEditais(){const r=await client.from("custom_editais").select("*").eq("active",true).order("created_at",{ascending:true});if(r.error)throw r.error;return r.data||[]},
+  async saveCustomEdital(edital){
+    const me=window.PRFCLOUD?.profile;if(me?.role!=="admin")throw new Error("Apenas administradores podem cadastrar editais.");
+    const payload={...edital,created_by:me.id,updated_at:new Date().toISOString(),active:true};
+    const r=await client.from("custom_editais").upsert(payload,{onConflict:"id"}).select();
+    if(r.error)throw r.error;return r.data?.[0]||payload;
+  },
+  async deleteCustomEdital(id){
+    const me=window.PRFCLOUD?.profile;if(me?.role!=="admin")throw new Error("Apenas administradores podem remover editais.");
+    const r=await client.from("custom_editais").update({active:false,updated_at:new Date().toISOString()}).eq("id",id).select();
+    if(r.error)throw r.error;return r.data?.[0];
+  },
   async setUserStatus(id,status){const r=await client.from("profiles").update({status}).eq("id",id).select();if(r.error)throw r.error;return r.data?.[0]},
   async signOut(){await client.auth.signOut();location.reload()}
 };
