@@ -431,8 +431,12 @@ renderAll();updateClock();checkCloud();
 </script>
 
 <script>
-/* PRF JUCA — bridge para módulos externos do dashboard */
+/* PRF JUCA — bridge para módulos externos */
 Object.defineProperty(window,'db',{configurable:true,get:()=>db});
 window.showView=showView;
+window.renderAll=renderAll;
+window.persist=persist;
+window.toast=toast;
 </script>
-<script src="js/juca-today.js"></script><script src="js/charts.js"></script></body></html>
+<script src="js/juca-today.js"></script>
+<script src="js/prf-engine.js"></script><script src="js/charts.js"></script></body></html>
