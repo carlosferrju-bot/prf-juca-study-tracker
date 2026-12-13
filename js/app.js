@@ -40,13 +40,58 @@ function navItems(){
     ["plano","Plano de estudos","◈"],["cronograma","Cronograma semanal","◷"],["edital","Conteúdo do edital","☷"],
     ["desempenho","Desempenho","◉"],["config","Configurações","⚙"]
   ];
-  if(window.PRFCLOUD?.profile?.role==="admin") n.push(["admin","Gerenciar acessos","♛"]);
+  if(window.PRFCLOUD?.profile?.role==="admin") n.push(["admin","Gerenciar acessos","♛"],["media","Mídia do site","▧"]);
   return n;
 }
 function renderShell(){
 const cloud=window.PRFCLOUD?.profile;
 document.body.innerHTML='<div class="app"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><b>JUCA MENTOR</b><small>Central de Estudos</small></div></div><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados sincronizados na nuvem</div></aside><main class="main"><header class="topbar"><div><span class="topbar-kicker">PREPARAÇÃO PARA CONCURSO</span><span class="topbar-title">Juca Mentor</span><span class="topbar-sub">'+esc(D.edital)+" · "+esc(D.banca)+'</span></div><div class="top-actions"><span class="cloud-session">☁ '+esc(cloud?.name||cloud?.email||"")+'</span><button class="btn" data-nav="config">⚙ Metas</button><button class="btn" data-action="cloud-signout">Sair</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
 $$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
+}
+
+let siteMedia={};
+async function loadSiteMedia(){
+  try{
+    const r=await fetch("/api/site-media",{cache:"no-store"});
+    if(!r.ok) return;
+    siteMedia=await r.json();
+    applySiteMedia();
+  }catch(e){}
+}
+function applySiteMedia(){
+  if(siteMedia.background) document.body.style.setProperty("--prf-site-bg","url('"+siteMedia.background+"')");
+  const hero=$("#page .hero-visual img");
+  if(hero&&siteMedia.hero) hero.src=siteMedia.hero;
+  const banner=$("#page .site-promo");
+  if(banner&&siteMedia.banner){
+    banner.style.backgroundImage="linear-gradient(90deg,rgba(3,12,24,.96),rgba(3,12,24,.48)),url('"+siteMedia.banner+"')";
+    banner.classList.add("has-media");
+  }
+}
+function media(c){
+  const me=window.PRFCLOUD?.profile;
+  if(me?.role!=="admin"){c.innerHTML='<section class="section-card"><h2>Acesso restrito</h2><p class="muted">Esta área é exclusiva do administrador.</p></section>';return}
+  const slots=[
+    {id:"background",name:"Background do site",desc:"Imagem de fundo geral da plataforma. Recomendo 1920×1080 ou maior.",accept:"image/*"},
+    {id:"hero",name:"Imagem principal",desc:"Imagem/personagem usada no destaque do Dashboard.",accept:"image/*"},
+    {id:"banner",name:"Banner promocional",desc:"Arte para divulgação, personagens, campanhas e chamadas do JUCA.",accept:"image/*"}
+  ];
+  c.innerHTML='<div class="page-head"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h1>Mídia do site</h1><p>Envie imagens e escolha onde elas aparecerão na plataforma. Esta área só aparece para administradores.</p></div></div><section class="media-admin-grid">'+slots.map(s=>'<article class="media-admin-card"><div class="media-admin-preview '+(siteMedia[s.id]?'filled':'')+'">'+(siteMedia[s.id]?'<img src="'+esc(siteMedia[s.id])+'" alt="'+esc(s.name)+'">':'<span>Sem imagem</span>')+'</div><div class="media-admin-body"><span class="section-kicker">'+esc(s.id)+'</span><h2>'+esc(s.name)+'</h2><p>'+esc(s.desc)+'</p><input type="file" accept="'+s.accept+'" data-media-file="'+s.id+'"><button class="btn btn-primary" data-media-upload="'+s.id+'">Enviar imagem</button></div></article>').join("")+'</section><section class="panel media-help"><div class="panel-head"><div><span class="section-kicker">RECOMENDAÇÕES</span><h2>Área de mídia</h2></div></div><p class="muted">Use PNG, JPG, WEBP ou GIF. Para banners, prefira imagens horizontais; para personagens, PNG com fundo transparente funciona melhor.</p><p class="muted">As imagens são armazenadas no Vercel Blob e carregadas pelo site através da CDN.</p></section>';
+  c.querySelectorAll("[data-media-upload]").forEach(btn=>btn.onclick=async()=>{
+    const slot=btn.dataset.mediaUpload,file=c.querySelector('[data-media-file="'+slot+'"]')?.files?.[0];
+    if(!file)return toast("Selecione uma imagem primeiro.");
+    if(!file.type.startsWith("image/"))return toast("Envie somente imagens.");
+    if(file.size>10*1024*1024)return toast("A imagem deve ter no máximo 10 MB.");
+    btn.disabled=true;btn.textContent="Enviando...";
+    try{
+      const fd=new FormData();fd.append("slot",slot);fd.append("file",file);
+      const r=await fetch("/api/site-media",{method:"POST",body:fd});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||"Falha no upload.");
+      siteMedia=j.media||siteMedia;applySiteMedia();toast("Imagem enviada com sucesso.");media(c);
+    }catch(e){toast(e?.message||"Não foi possível enviar a imagem.");btn.disabled=false;btn.textContent="Enviar imagem";}
+  });
+  applySiteMedia();
 }
 function admin(c){
   const me=window.PRFCLOUD?.profile;
@@ -73,7 +118,7 @@ function admin(c){
     c.querySelector("[data-admin-refresh]")?.addEventListener("click",()=>admin(c),{once:true});
   }).catch(err=>{c.querySelector("#admin-grid").innerHTML='<div class="empty">Falha ao carregar usuários: '+esc(err?.message||"erro desconhecido")+'</div>'});
 }
-function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
+function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
