@@ -24,6 +24,8 @@ function ensure(){
   db.prf.errors=Array.isArray(db.prf.errors)?db.prf.errors:[];
   db.prf.reviews=Array.isArray(db.prf.reviews)?db.prf.reviews:[];
   db.prf.plan=Array.isArray(db.prf.plan)?db.prf.plan:[];
+  db.prf.taf=Array.isArray(db.prf.taf)?db.prf.taf:[];
+  db.prf.essays=Array.isArray(db.prf.essays)?db.prf.essays:[];
   return true;
 }
 const SUBJECTS=[
@@ -138,7 +140,7 @@ function renderHome(){
 function nav(){
   const n=document.querySelector('.nav');if(!n)return;
   const add=(id,label,before='config')=>{if(document.querySelector('.nav button[data-view="'+id+'"]'))return;const b=document.createElement('button');b.dataset.view=id;b.textContent=label;const ref=document.querySelector('.nav button[data-view="'+before+'"]');ref?n.insertBefore(b,ref):n.appendChild(b);b.onclick=()=>window.showView(id)};
-  add('prfplan','⚡ Plano PRF');add('prfrevisao','🔁 Revisões');add('prferros','🧠 Caderno de Erros');add('prfmapa','🏁 Mapa da Aprovação');
+  add('prfplan','⚡ Plano PRF');add('prfrevisao','🔁 Revisões');add('prferros','🧠 Caderno de Erros');add('prfdiscursiva','✍️ Discursiva');add('prftaf','🏃 TAF');add('prfmapa','🏁 Mapa da Aprovação');
   const cron=document.querySelector('.nav button[data-view="cronograma"]');if(cron)cron.textContent='📅 Cronograma Inteligente';
 }
 function sections(){
@@ -148,6 +150,8 @@ function sections(){
   make('prfplan','Plano PRF','Cronograma adaptativo: distribuição de horas por prioridade, desempenho, edital e fase da preparação.');
   make('prfrevisao','Revisões','Fila diária de revisões baseada em repetição espaçada e no Caderno de Erros.');
   make('prferros','Caderno de Erros','Transforme erros em tarefas de recuperação até o ponto ser dominado.');
+  make('prfdiscursiva','Discursiva PRF','Treine produção textual de forma recorrente e acompanhe evolução de nota, linhas e temas.');
+  make('prftaf','TAF PRF','Acompanhe sua preparação física. Os índices abaixo são personalizados e devem ser atualizados quando houver novo edital.');
   make('prfmapa','Mapa da Aprovação','Visão estratégica da sua preparação para a prova objetiva, discursiva e etapas eliminatórias.');
 }
 function renderPlan(){
@@ -171,6 +175,16 @@ function renderErrors(){
   $('prfErrorForm').onsubmit=e=>{e.preventDefault();addError({discipline:$('prfErrDisc').value,reviewDate:$('prfErrDate').value,topic:$('prfErrTopic').value.trim(),reason:$('prfErrReason').value,source:$('prfErrSource').value.trim(),notes:$('prfErrNotes').value.trim()});};
   el.querySelectorAll('[data-error-id]').forEach(b=>b.onclick=()=>closeError(b.dataset.errorId));
 }
+function renderEssay(){
+  const el=$('prfdiscursivaBody');if(!el)return;const a=db.prf.essays||[];
+  el.innerHTML='<div class="prf-grid-2"><div class="prf-panel"><div class="section"><h3>✍️ Registrar redação</h3><span class="pill">treino PRF</span></div><form id="prfEssayForm" class="form"><div class="fg2"><div class="field"><label>Data</label><input id="essayDate" type="date" value="'+today()+'" required></div><div class="field"><label>Nota</label><input id="essayScore" type="number" min="0" max="20" step="0.1" placeholder="0 a 20"></div></div><div class="field"><label>Tema</label><input id="essayTheme" required placeholder="Tema da redação"></div><div class="fg2"><div class="field"><label>Linhas</label><input id="essayLines" type="number" min="1" max="60"></div><div class="field"><label>Tempo (min)</label><input id="essayTime" type="number" min="1"></div></div><div class="field"><label>Pontos a melhorar</label><textarea id="essayNotes" placeholder="Coesão, argumentação, domínio da norma, repertório..."></textarea></div><button class="btn yellow" type="submit">💾 Registrar redação</button></form></div><div class="prf-panel"><div class="section"><h3>📈 Evolução</h3><span class="pill">'+a.length+' textos</span></div>'+(a.length?a.slice(0,12).map(x=>'<div class="prf-error-row"><div><b>'+esc(x.theme)+'</b><small>'+fmtDate(x.date)+' • '+(x.score===''?'Sem nota':x.score+'/20')+' • '+(x.lines||'—')+' linhas • '+(x.time||'—')+' min</small><p>'+esc(x.notes||'')+'</p></div></div>').join(''):'<div class="empty">Registre sua primeira redação.</div>')+'</div></div>';
+  $('prfEssayForm').onsubmit=e=>{e.preventDefault();db.prf.essays.unshift({id:uid(),date:$('essayDate').value,theme:$('essayTheme').value.trim(),score:$('essayScore').value,lines:$('essayLines').value,time:$('essayTime').value,notes:$('essayNotes').value.trim()});if(window.persist)window.persist('Redação registrada.');};
+}
+function renderTaf(){
+  const el=$('prftafBody');if(!el)return;const a=db.prf.taf||[],names=['Barra fixa','Shuttle run','Impulsão horizontal','Flexão abdominal','Corrida de 12 minutos'];
+  el.innerHTML='<div class="prf-control-card"><div class="section"><div><span class="prf-kicker">TAF • REFERÊNCIA DE PREPARAÇÃO</span><h2 style="margin:5px 0">Não espere o edital para começar.</h2><div class="muted">O edital PRF 2021 previu 5 testes no EAF. Como critérios podem mudar, o JUCA guarda seus resultados e metas, mas não trata os índices antigos como regra atual.</div></div></div><div class="prf-grid-2"><form id="prfTafForm" class="prf-panel form"><div class="fg2"><div class="field"><label>Data</label><input id="tafDate" type="date" value="'+today()+'"></div><div class="field"><label>Teste</label><select id="tafTest">'+names.map(n=>'<option>'+n+'</option>').join('')+'</select></div></div><div class="fg2"><div class="field"><label>Resultado</label><input id="tafResult" required placeholder="Ex.: 9 rep, 12.40 s, 2450 m"></div><div class="field"><label>Meta pessoal</label><input id="tafTarget" placeholder="Seu alvo"></div></div><div class="field"><label>Observações</label><textarea id="tafNotes"></textarea></div><button class="btn yellow" type="submit">💾 Registrar TAF</button></form><div class="prf-panel"><h3>🎯 Últimos resultados</h3>'+(a.length?a.slice(0,10).map(x=>'<div class="prf-error-row"><div><b>'+esc(x.test)+'</b><small>'+fmtDate(x.date)+' • resultado: '+esc(x.result)+' • meta: '+esc(x.target||'—')+'</small><p>'+esc(x.notes||'')+'</p></div></div>').join(''):'<div class="empty">Registre seus primeiros testes.</div>')+'</div></div></div>';
+  $('prfTafForm').onsubmit=e=>{e.preventDefault();db.prf.taf.unshift({id:uid(),date:$('tafDate').value,test:$('tafTest').value,result:$('tafResult').value.trim(),target:$('tafTarget').value.trim(),notes:$('tafNotes').value.trim()});if(window.persist)window.persist('Resultado do TAF registrado.');};
+}
 function renderMap(){
   const el=$('prfmapaBody');if(!el)return;
   const s=approvalScore(),d=daysToExam(),ss=priorityRows(),q=(db.questions||[]).reduce((a,x)=>a+min(x.total),0),acc=q?(db.questions||[]).reduce((a,x)=>a+min(x.correct),0)/q*100:0,sim=db.simulados||[],simAcc=sim.length?sim.reduce((a,x)=>a+min(x.correct)/Math.max(1,min(x.total))*100,0)/sim.length:0;
@@ -183,7 +197,7 @@ function enhanceCronograma(){
   sec.insertBefore(card,sec.firstElementChild);
   $('openPrfPlanFromCalendar').onclick=()=>window.showView&&window.showView('prfplan');
 }
-function renderAllEngine(){ensure();enhanceCronograma();renderHome();renderPlan();renderReviews();renderErrors();renderMap()}
+function renderAllEngine(){ensure();enhanceCronograma();renderHome();renderPlan();renderReviews();renderErrors();renderEssay();renderTaf();renderMap()}
 function install(){
   if(!ensure())return;
   nav();sections();
