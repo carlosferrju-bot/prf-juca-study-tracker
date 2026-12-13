@@ -97,7 +97,6 @@ const file=c.querySelector("#flash-file");
 c.querySelector('[data-action="flash-fullscreen"]')?.addEventListener("click",openFlashFullscreen);c.querySelector('[data-action="flash-import"]')?.addEventListener("click",()=>file?.click());
 file?.addEventListener("change",e=>{const f=e.target.files?.[0];if(f)importFlashFile(f);e.target.value=""});
 c.querySelector('[data-action="flash-create"]')?.addEventListener("click",createFlashcard);
-c.querySelector('[data-action="flash-new"]')?.addEventListener("click",()=>openFlashEditor());
 c.querySelector('[data-action="flash-flip"]')?.addEventListener("click",()=>{flashFlipped=!flashFlipped;render()});
 c.querySelector('[data-action="flash-prev"]')?.addEventListener("click",()=>{flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;render()});
 c.querySelector('[data-action="flash-next"]')?.addEventListener("click",()=>{const n=(flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter)).length;flashIndex=n?((flashIndex+1)%n):0;flashFlipped=false;render()});
@@ -107,6 +106,17 @@ c.querySelector('[data-action="flash-clear"]')?.addEventListener("click",()=>{if
 c.querySelector("#flash-deck")?.addEventListener("change",e=>{flashFilter=e.target.value;flashIndex=0;flashFlipped=false;render()});
 $("[data-flash-delete]",c).forEach(b=>b.addEventListener("click",()=>deleteFlashcard(b.dataset.flashDelete)));
 $("[data-flash-edit]",c).forEach(b=>b.addEventListener("click",()=>editFlashcard(b.dataset.flashEdit)));
+}
+if(!window.__jucaFlashEditorDelegation){
+window.__jucaFlashEditorDelegation=true;
+document.addEventListener("click",e=>{
+  const target=e.target.closest?.("[data-action=\\\"flash-new\\\"], [data-flash-editor-close], [data-flash-editor-cancel], [data-flash-editor-save], [data-flash-preview]");
+  if(!target)return;
+  if(target.matches("[data-action=\\\"flash-new\\\"]")){e.preventDefault();e.stopPropagation();openFlashEditor();return;}
+  if(target.matches("[data-flash-editor-close], [data-flash-editor-cancel]")){e.preventDefault();e.stopPropagation();closeFlashEditor();return;}
+  if(target.matches("[data-flash-editor-save]")){e.preventDefault();e.stopPropagation();saveFlashEditor();return;}
+  if(target.matches("[data-flash-preview]")){e.preventDefault();e.stopPropagation();document.querySelector(".flash-editor-modal")?.classList.toggle("previewing");return;}
+},true);
 }
 function openFlashEditor(id=null){
 const x=id?db.flashcards.find(c=>c.id===id):null;
