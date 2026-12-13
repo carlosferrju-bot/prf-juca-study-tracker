@@ -1,25 +1,9 @@
 {
-  "functions": {
-    "api/*.js": {
-      "maxDuration": 30
-    }
-  },
-  "redirects": [
-    { "source": "/", "destination": "/app", "permanent": false },
-    { "source": "/index.html", "destination": "/app", "permanent": false }
+  "redirects":[
+    {"source":"/","destination":"/app","permanent":false},
+    {"source":"/index.html","destination":"/app","permanent":false}
   ],
-  "rewrites": [
-    { "source": "/app", "destination": "/index.html" }
-  ],
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        {
-          "key": "Link",
-          "value": "</forensic-neon.css>; rel=\"stylesheet\""
-        }
-      ]
-    }
+  "rewrites":[
+    {"source":"/app","destination":"/index.html"}
   ]
 }
