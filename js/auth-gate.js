@@ -177,6 +177,8 @@ window.PRFCLOUD={
 
 async function boot(){
   injectStyles();setBodyMode();
+  // Renderiza imediatamente para nunca deixar a aplicação em branco enquanto o cliente Neon carrega.
+  renderAuth("login");
   try{
     const mod=await import("https://esm.sh/@neon/neon-js?bundle");
     client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
