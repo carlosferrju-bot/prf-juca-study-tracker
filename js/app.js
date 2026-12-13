@@ -58,7 +58,10 @@ c.innerHTML='<div class="eyebrow">PLANEJAMENTO SEMANAL</div><h1 class="h1">Crono
  '<div class="schedule-block"><b>'+p.slots[1].time+'</b><span>'+p.slots[1].mode+' · revisar '+p.b.name+'</span></div>'+
  '<div class="schedule-block"><b>'+p.slots[2].time+'</b><span>'+p.slots[2].mode+' · '+p.b.name+'</span></div>'+
  '<button class="btn primary" data-study="'+p.a.id+'">Registrar 90 min</button></div>';
-}).join("")+'</div>';
+}).join("")+'</div>'+
+'<div class="card" style="margin-top:16px"><div class="subject-head"><div><h3>Meu registro de cronograma</h3><small>Histórico dos blocos de estudo registrados neste cronograma.</small></div><span class="pill">'+db.study.length+' registros</span></div>'+
+(db.study.length?'<div class="table-wrap" style="margin-top:12px"><table class="table"><thead><tr><th>Data</th><th>Disciplina</th><th>Tempo</th></tr></thead><tbody>'+db.study.slice().reverse().slice(0,20).map(x=>{const s=D.subjects.find(z=>z.id===x.s);return '<tr><td>'+new Date(x.date).toLocaleDateString("pt-BR")+'</td><td>'+esc(s?s.name:x.s)+'</td><td>'+fmtMin(x.min)+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty" style="margin-top:12px">Nenhum bloco registrado ainda. Clique em “Registrar 90 min” no dia estudado.</div>')+
+'</div>';
 c.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{db.study.push({date:new Date().toISOString(),s:b.dataset.study,min:90});save();toast("Bloco registrado no histórico")});
 }function edital(c){
 let ts=topicStats();
