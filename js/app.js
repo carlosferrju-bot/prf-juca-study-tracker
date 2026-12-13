@@ -21,7 +21,10 @@ const sub=id=>D.subjects.find(s=>s.id===id);
 const defaults={examDate:"",dailyGoal:120,weeklyGoal:1200,monthlyGoal:4800};
 let db=loadDB(),view="dashboard",editing=null,modal=null,timer=loadTimer(),timerTick=null,flashIndex=0,flashFlipped=false,flashFilter="all",flashFontScale=1;
 function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x?.settings&&Array.isArray(x.records)){x.topics=x.topics||{};x.flashcards=Array.isArray(x.flashcards)?x.flashcards:[];return x}}catch(e){}return{settings:{...defaults},records:[],topics:{},flashcards:[]}}
-function saveDB(){localStorage.setItem(KEY,JSON.stringify(db))}
+function saveDB(){
+  localStorage.setItem(KEY,JSON.stringify(db));
+  if(window.PRFCLOUD?.scheduleSave) window.PRFCLOUD.scheduleSave(db);
+}
 function loadTimer(){try{return JSON.parse(localStorage.getItem(TKEY))||{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0}}}
 function saveTimer(){const x={...timer};delete x.interval;localStorage.setItem(TKEY,JSON.stringify(x))}
 function timerSeconds(){return timer.running&&!timer.paused?timer.elapsed+Math.floor((Date.now()-timer.startedAt)/1000):timer.elapsed}
@@ -31,14 +34,45 @@ function inWeek(s){const d=new Date(s+"T12:00:00"),a=weekStart(),b=new Date(a);b
 function examDays(){if(!db.settings.examDate)return null;const a=new Date();a.setHours(0,0,0,0);return Math.ceil((new Date(db.settings.examDate+"T00:00:00")-a)/86400000)}
 function doneTopics(){return D.subjects.reduce((n,s)=>n+s.topics.filter((_,i)=>db.topics[s.id+"_"+i]).length,0)}
 function allTopics(){return D.subjects.reduce((n,s)=>n+s.topics.length,0)}
-function navItems(){return[
-["dashboard","Dashboard","⌂"],["registro","Registro de estudos","▤"],["flashcards","Flashcards","▣"],["plano","Plano de estudos","◈"],["cronograma","Cronograma semanal","◷"],["edital","Conteúdo do edital","☷"],["desempenho","Desempenho","◉"],["config","Configurações","⚙"]
-]}
+function navItems(){
+  const n=[
+    ["dashboard","Dashboard","⌂"],["registro","Registro de estudos","▤"],["flashcards","Flashcards","▣"],
+    ["plano","Plano de estudos","◈"],["cronograma","Cronograma semanal","◷"],["edital","Conteúdo do edital","☷"],
+    ["desempenho","Desempenho","◉"],["config","Configurações","⚙"]
+  ];
+  if(window.PRFCLOUD?.profile?.role==="admin") n.push(["admin","Gerenciar acessos","♛"]);
+  return n;
+}
 function renderShell(){
-document.body.innerHTML='<div class="app"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><b>JUCA MENTOR</b><small>Central de Estudos</small></div></div><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados salvos neste dispositivo</div></aside><main class="main"><header class="topbar"><div><span class="topbar-kicker">PREPARAÇÃO PARA CONCURSO</span><span class="topbar-title">Juca Mentor</span><span class="topbar-sub">'+esc(D.edital)+" · "+esc(D.banca)+'</span></div><div class="top-actions"><button class="btn" data-nav="config">⚙ Metas</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
+const cloud=window.PRFCLOUD?.profile;
+document.body.innerHTML='<div class="app"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><b>JUCA MENTOR</b><small>Central de Estudos</small></div></div><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados sincronizados na nuvem</div></aside><main class="main"><header class="topbar"><div><span class="topbar-kicker">PREPARAÇÃO PARA CONCURSO</span><span class="topbar-title">Juca Mentor</span><span class="topbar-sub">'+esc(D.edital)+" · "+esc(D.banca)+'</span></div><div class="top-actions"><span class="cloud-session">☁ '+esc(cloud?.name||cloud?.email||"")+'</span><button class="btn" data-nav="config">⚙ Metas</button><button class="btn" data-action="cloud-signout">Sair</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
 $$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
 }
-function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
+function admin(c){
+  const me=window.PRFCLOUD?.profile;
+  if(me?.role!=="admin"){c.innerHTML='<section class="section-card"><h2>Acesso restrito</h2><p class="muted">Esta área é exclusiva do administrador.</p></section>';return}
+  c.innerHTML='<section class="section-card admin-head"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h2>Gerenciar acessos</h2><p class="muted">Aprove, negue ou bloqueie usuários do PRF JUCA. Os dados de cada estudante permanecem separados por conta.</p></div><button class="btn" data-admin-refresh>Atualizar</button></section><div class="admin-grid" id="admin-grid"><div class="empty">Carregando usuários...</div></div>';
+  Promise.all([window.PRFCLOUD.listProfiles(),window.PRFCLOUD.listAllStudyStates()]).then(([users,states])=>{
+    const stateMap=new Map((states||[]).map(x=>[x.user_id,x.state||{}]));
+    const order={pending:0,active:1,blocked:2,denied:3};
+    users.sort((a,b)=>(order[a.status]??9)-(order[b.status]??9)||String(a.created_at).localeCompare(String(b.created_at)));
+    const cards=users.map(u=>{
+      const st=stateMap.get(u.id)||{}, records=Array.isArray(st.records)?st.records:[], secs=records.reduce((n,r)=>n+Number(r.seconds||0),0), flash=Array.isArray(st.flashcards)?st.flashcards.length:0, topics=Object.keys(st.topics||{}).length;
+      const label={pending:"Pendente",active:"Ativo",blocked:"Bloqueado",denied:"Negado"}[u.status]||u.status;
+      const actions=u.role==="admin"?'<span class="admin-badge">ADMIN</span>':
+        u.status==="pending"?'<button class="btn btn-sm btn-primary" data-admin-status="active" data-user-id="'+u.id+'">Aprovar</button><button class="btn btn-sm btn-danger" data-admin-status="denied" data-user-id="'+u.id+'">Negar</button>':
+        u.status==="active"?'<button class="btn btn-sm btn-danger" data-admin-status="blocked" data-user-id="'+u.id+'">Bloquear</button>':
+        '<button class="btn btn-sm btn-primary" data-admin-status="active" data-user-id="'+u.id+'">Liberar</button>';
+      return '<article class="admin-user"><div class="admin-user-main"><div class="admin-avatar">'+esc((u.name||u.email||"?").slice(0,1).toUpperCase())+'</div><div><strong>'+esc(u.name||"Sem nome")+'</strong><div class="admin-email">'+esc(u.email)+'</div><div class="admin-meta">Cadastro: '+dateBR(String(u.created_at).slice(0,10))+' · Último acesso: '+(u.last_seen_at?dateBR(String(u.last_seen_at).slice(0,10)):"—")+'</div></div></div><div class="admin-status '+u.status+'">'+esc(label)+'</div><div class="admin-stats"><span><b>'+moneyTime(secs/60)+'</b><small>estudo</small></span><span><b>'+records.length+'</b><small>registros</small></span><span><b>'+flash+'</b><small>flashcards</small></span><span><b>'+topics+'</b><small>tópicos</small></span></div><div class="admin-actions">'+actions+'</div></article>';
+    }).join("");
+    c.querySelector("#admin-grid").innerHTML=users.length?cards:'<div class="empty">Nenhum usuário cadastrado.</div>';
+    c.querySelectorAll("[data-admin-status]").forEach(btn=>btn.onclick=async()=>{
+      btn.disabled=true;try{await window.PRFCLOUD.setUserStatus(btn.dataset.userId,btn.dataset.adminStatus);toast("Acesso atualizado.");admin(c)}catch(e){toast(e?.message||"Não foi possível alterar o acesso.");btn.disabled=false}
+    });
+    c.querySelector("[data-admin-refresh]")?.addEventListener("click",()=>admin(c),{once:true});
+  }).catch(err=>{c.querySelector("#admin-grid").innerHTML='<div class="empty">Falha ao carregar usuários: '+esc(err?.message||"erro desconhecido")+'</div>'});
+}
+function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin}[view]||dashboard)($("#page"));renderTimer();if(modal)openModal(modal)}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
@@ -288,5 +322,22 @@ function openModal(){if(modal==="edit")renderModal();else if(modal?.type==="flas
 function scrollTimer(){const el=$("#study-timer");if(el){timer.minimized=false;saveTimer();renderTimer()}}
 function toast(msg){const old=$(".toast");old?.remove();const d=document.createElement("div");d.className="toast";d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();scrollTimer()}});
-render();
+document.addEventListener("click",e=>{const a=e.target.closest?.('[data-action="cloud-signout"]');if(a){e.preventDefault();window.PRFCLOUD?.signOut?.()}});
+
+async function bootCloudApp(){
+  try{
+    const remote=await window.PRFCLOUD.loadState();
+    const hasLocal=Array.isArray(db.records)&&db.records.length||Array.isArray(db.flashcards)&&db.flashcards.length||Object.keys(db.topics||{}).length>0||db.settings.examDate;
+    if(remote&&remote.settings&&Array.isArray(remote.records)){
+      db=remote;
+      localStorage.setItem(KEY,JSON.stringify(db));
+    }else if(hasLocal){
+      await window.PRFCLOUD.saveState(db);
+    }
+  }catch(e){console.error("PRF JUCA cloud bootstrap",e)}
+  document.body.classList.remove("auth-mode");
+  render();
+}
+window.addEventListener("prf-auth-ready",bootCloudApp,{once:true});
+if(window.PRFCLOUD_READY) bootCloudApp();
 })();
