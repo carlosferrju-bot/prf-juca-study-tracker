@@ -13,4 +13,46 @@ function wire(p){const q=s=>p.querySelector(s),safe=(s,fn)=>{const el=q(s);if(el
 function imp(f){let r=new FileReader();r.onload=()=>{try{let t=String(r.result).replace(/^\uFEFF/,""),d=D(),a;if(f.name.endsWith(".json"))a=JSON.parse(t);else{let ls=t.split(/\r?\n/).filter(Boolean),sep=f.name.endsWith(".tsv")?"\t":(ls[0].includes(";")?";":",");let h=ls.shift().split(sep).map(x=>x.toLowerCase()),fi=Math.max(0,h.findIndex(x=>/front|frente|pergunta/.test(x))),bi=Math.max(1,h.findIndex(x=>/back|verso|resposta/.test(x)));a=ls.map(x=>{let v=x.split(sep);return{front:v[fi],back:v[bi],deck:"Geral"}})}if(!Array.isArray(a))a=a.cards||[];d.flashcards.push(...a.map(normal));save(d);alert(a.length+" flashcard(s) importado(s).");enhance()}catch(e){alert("Formato inválido. Use JSON, CSV ou TSV.")}};r.readAsText(f)}
 function full(){let d=D(),a=list(d);if(!a.length)return alert("Não há cards para estudar.");let w=document.createElement("div");w.className="jfc-full open";document.body.appendChild(w);let i=S.i||0,draw=()=>{a=list(D());if(!a.length)return w.remove();if(i>=a.length)i=0;let c=a[i];w.innerHTML=`<div class="jfc-full-head"><div><b>PRF JUCA · MODO DE ESTUDO</b><small style="display:block;color:#6f879d;font-size:9px;margin-top:3px">Ajuste o tamanho para uma leitura confortável</small></div><div class="jfc-full-font-tools"><button type="button" data-fminus title="Reduzir fonte">A−</button><output>${Math.round(S.font*100)}%</output><button type="button" data-fplus title="Aumentar fonte">A+</button><button class="btn" data-out>✕ Sair</button></div></div><main class="jfc-full-main"><div class="jfc-card ${S.flip?"flip":""}" data-f><div class="jfc-face jfc-front"><small>PERGUNTA</small><div class="jfc-rich-content">${rich(text(c,false))}</div><em>Espaço ou clique para revelar</em></div><div class="jfc-face jfc-back"><small>RESPOSTA</small><div class="jfc-rich-content">${rich(text(c,true))}</div><p>${c.source?"Fonte: "+esc(c.source):""}</p></div></div><div class="jfc-rates"><button class="jfc-rate again" data-r="again"><b>Again</b><span>${preview(c,"again")}</span></button><button class="jfc-rate" data-r="hard"><b>Hard</b><span>${preview(c,"hard")}</span></button><button class="jfc-rate" data-r="good"><b>Good</b><span>${preview(c,"good")}</span></button><button class="jfc-rate easy" data-r="easy"><b>Easy</b><span>${preview(c,"easy")}</span></button></div></main>`;w.querySelector("[data-fminus]").onclick=e=>{e.stopPropagation();setFont(S.font-.1);draw()};w.querySelector("[data-fplus]").onclick=e=>{e.stopPropagation();setFont(S.font+.1);draw()};w.querySelector("[data-out]").onclick=()=>w.remove();w.querySelector("[data-f]").onclick=()=>{S.flip=!S.flip;draw()};w.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{S.i=i;rate(b.dataset.r);i=S.i;draw()})};draw()}
 if(!window.__jfcFontKeys){window.__jfcFontKeys=true;document.addEventListener("keydown",e=>{if(!document.querySelector(".jfc-full"))return;if(e.target.matches("input,textarea,select"))return;if(e.key==="+"||e.key==="="){e.preventDefault();setFont(S.font+.1)}else if(e.key==="-"||e.key==="_"){e.preventDefault();setFont(S.font-.1)}else if(e.key==="0"){e.preventDefault();setFont(1)}})}
-let mo;function init(){inject();if(!window.__jfcDelegated){window.__jfcDelegated=true;document.addEventListener("pointerdown",e=>{const t=e.target.closest?.("[data-x],[data-cancel]");if(t){e.preventDefault();e.stopImmediatePropagation();const m=t.closest(".jfc-editor");if(m)m.remove()}},true);document.addEventListener("click",e=>{const t=e.target.closest("[data-new],[data-x],[data-cancel],[data-save]");if(!t)return;if(t.matches("[data-new]")){e.preventDefault();e.stopPropagation();edit();return}if(t.matches("[data-x],[data-cancel]")){e.preventDefault();e.stopPropagation();t.closest(".jfc-editor")?.remove();return}if(t.matches("[data-save]")){e.preventDefault();e.stopPropagation();const m=t.closest(".jfc-editor");if(!m)return;const front=$("#jfront",m)?.value.trim(),back=$("#jback",m)?.value.trim();if(!front||!back){alert("Preencha frente e verso.");return}const d=D(),p={deck:$("#jdeck",m)?.value.trim()||"Geral",type:$("#jtype",m)?.value||"basic",front,back,hint:$("#jhint",m)?.value.trim()||"",source:$("#jsource",m)?.value.trim()||"",tags:($("#jtags",m)?.value||"").split(",").map(x=>x.trim()).filter(Boolean),note:$("#jnote",m)?.value.trim()||"",updatedAt:now()};const target=m.dataset.editId?d.flashcards.find(x=>x.id===m.dataset.editId):null;if(target)Object.assign(target,p);else d.flashcards.push(normal(p));save(d);m.remove();enhance()})}mo=new MutationObserver(()=>{if($("#page h1")?.textContent.trim()==="Flashcards"&&!$("#page .jfc"))enhance()});mo.observe(document.body,{childList:true,subtree:true});if($("#page h1")?.textContent.trim()==="Flashcards")enhance()}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init()})();
+let mo;
+function init(){
+  inject();
+  if(!window.__jfcDelegated){
+    window.__jfcDelegated=true;
+    document.addEventListener("pointerdown",e=>{
+      const t=e.target.closest?.("[data-x],[data-cancel]");
+      if(t){e.preventDefault();e.stopImmediatePropagation();const m=t.closest(".jfc-editor");if(m)m.remove();}
+    },true);
+    document.addEventListener("click",e=>{
+      const t=e.target.closest?.("[data-new],[data-x],[data-cancel],[data-save]");
+      if(!t)return;
+      if(t.matches("[data-new]")){e.preventDefault();e.stopPropagation();edit();return;}
+      if(t.matches("[data-x],[data-cancel]")){e.preventDefault();e.stopPropagation();t.closest(".jfc-editor")?.remove();return;}
+      if(t.matches("[data-save]")){
+        e.preventDefault();e.stopPropagation();
+        const m=t.closest(".jfc-editor");if(!m)return;
+        const front=$("#jfront",m)?.value.trim(),back=$("#jback",m)?.value.trim();
+        if(!front||!back){alert("Preencha frente e verso.");return;}
+        const d=D(),p={
+          deck:$("#jdeck",m)?.value.trim()||"Geral",
+          type:$("#jtype",m)?.value||"basic",
+          front,back,
+          hint:$("#jhint",m)?.value.trim()||"",
+          source:$("#jsource",m)?.value.trim()||"",
+          tags:($("#jtags",m)?.value||"").split(",").map(x=>x.trim()).filter(Boolean),
+          note:$("#jnote",m)?.value.trim()||"",
+          updatedAt:now()
+        };
+        const target=m.dataset.editId?d.flashcards.find(x=>x.id===m.dataset.editId):null;
+        if(target)Object.assign(target,p);else d.flashcards.push(normal(p));
+        save(d);m.remove();enhance();
+      }
+    });
+  }
+  mo=new MutationObserver(()=>{
+    if($("#page h1")?.textContent.trim()==="Flashcards"&&!$("#page .jfc"))enhance();
+  });
+  mo.observe(document.body,{childList:true,subtree:true});
+  if($("#page h1")?.textContent.trim()==="Flashcards")enhance();
+}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init();
+})();
