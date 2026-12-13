@@ -74,19 +74,32 @@ async function loadSiteMedia(){
   }catch(e){}
 }
 function applySiteMedia(){
+  let bg=document.getElementById("site-background-media");
+  if(!bg){
+    bg=document.createElement("div");
+    bg.id="site-background-media";
+    bg.setAttribute("aria-hidden","true");
+    document.body.insertBefore(bg,document.body.firstChild);
+  }
+  const app=document.querySelector(".app");
   if(siteMedia.background){
-    document.body.style.setProperty("--prf-site-bg","url(\""+siteMedia.background+"\")");
+    const imageUrl=siteMedia.background;
+    const layers='linear-gradient(rgba(2,9,18,.72),rgba(2,9,18,.86)),url("'+imageUrl+'")';
+    bg.style.cssText='position:fixed;inset:0;z-index:0;pointer-events:none;background-image:'+layers+';background-size:cover;background-position:center center;background-repeat:no-repeat;background-attachment:fixed;opacity:1;';
     document.body.classList.add("has-site-background");
-    document.body.style.backgroundImage="linear-gradient(rgba(2,9,18,.78),rgba(2,9,18,.88)),url(\""+siteMedia.background+"\")";
+    document.body.style.backgroundImage=layers;
     document.body.style.backgroundSize="cover";
-    document.body.style.backgroundPosition="center top";
+    document.body.style.backgroundPosition="center center";
     document.body.style.backgroundAttachment="fixed";
+    if(app){app.style.position="relative";app.style.zIndex="1";app.style.background="transparent";}
   }else{
+    bg.style.cssText='display:none;';
     document.body.classList.remove("has-site-background");
     document.body.style.removeProperty("background-image");
     document.body.style.removeProperty("background-size");
     document.body.style.removeProperty("background-position");
     document.body.style.removeProperty("background-attachment");
+    if(app){app.style.position="";app.style.zIndex="";app.style.background="";}
   }
   const hero=$("#page .hero-visual img");
   if(hero&&siteMedia.hero) hero.src=siteMedia.hero;
