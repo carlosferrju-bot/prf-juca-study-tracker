@@ -45,7 +45,7 @@ function seedPRF(){
 }
 function subjectStats(){
   const out={};
-  (db.disciplines||[]).forEach(d=>out[d.name]={name:d.name,weight:Number(d.weight)||1,color:d.color||'#00e5ff,total:0,correct:0,minutes:0,topics:0,done:0});
+  (db.disciplines||[]).forEach(d=>out[d.name]={name:d.name,weight:Number(d.weight)||1,color:d.color||'#00e5ff',total:0,correct:0,minutes:0,topics:0,done:0});
   (db.questions||[]).forEach(q=>{const n=q.subject||q.discipline;if(!n)return;out[n]??={name:n,weight:1,color:'#00e5ff',total:0,correct:0,minutes:0,topics:0,done:0};out[n].total+=min(q.total);out[n].correct+=min(q.correct)});
   (db.sessions||[]).forEach(s=>{const n=s.subject||s.discipline;if(!n)return;out[n]??={name:n,weight:1,color:'#00e5ff',total:0,correct:0,minutes:0,topics:0,done:0};out[n].minutes+=min(s.minutes??s.duration)});
   (db.lessons||[]).forEach(s=>{const n=s.subject||s.discipline;if(!n)return;out[n]??={name:n,weight:1,color:'#00e5ff',total:0,correct:0,minutes:0,topics:0,done:0};out[n].minutes+=min(s.minutes)});
@@ -162,7 +162,7 @@ function renderPlan(){
 function renderReviews(){
   const el=$('prfrevisaoBody');if(!el)return;const items=reviewItems();
   el.innerHTML='<div class="prf-review-summary"><div><small>REVISÕES VENCIDAS</small><b>'+items.length+'</b></div><div><small>MÉTODO</small><b>D+1 • D+7 • D+30</b></div><div><small>REGRA</small><b>Errou → volta para a fila</b></div></div><div class="prf-panel"><div class="section"><h3>🔁 Fila de revisão</h3><button class="btn primary" id="startReviewBtn">▶ Começar revisão</button></div>'+(items.length?items.map(x=>'<div class="prf-review-row"><span class="pill warn">'+x.kind+'</span><div><b>'+esc(x.title)+'</b><small>'+esc(x.sub)+' • '+esc(x.meta)+'</small></div><button class="btn ghost" data-review-focus="'+esc(x.sub)+'">Estudar</button></div>').join(''):'<div class="empty">Nenhuma revisão vencida. Excelente.</div>')+'</div>';
-  $('startReviewBtn').onclick=()=>{const x=items[0];if(x&&window.showView)window.showView('questoes');else toast&&toast('Fila de revisão vazia.')};
+  $('startReviewBtn').onclick=()=>{const x=items[0];if(x&&window.showView)window.showView('questoes');else if(window.alert)window.alert('Fila de revisão vazia.')};
   el.querySelectorAll('[data-review-focus]').forEach(b=>b.onclick=()=>window.showView&&window.showView('questoes'));
 }
 function renderErrors(){
