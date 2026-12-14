@@ -71,7 +71,7 @@ function renderForgot(){
     <div id="auth-message" class="auth-msg" style="display:none"></div>
   </section></div>`;
   root.querySelector("#back-login").onclick=()=>renderAuth("login");
-  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{await client.auth.requestPasswordReset({email,redirectTo:location.origin});setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
+  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{const result=await client.auth.requestPasswordReset({email,redirectTo:location.origin});if(result?.error)throw result.error;setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
 }
 async function submitAuth(e){
   e.preventDefault();if(busy)return;busy=true;const root=document.getElementById("app");
@@ -81,9 +81,12 @@ async function submitAuth(e){
       const name=root.querySelector("#auth-name").value.trim();const password2=root.querySelector("#auth-password2").value;
       if(password.length<8)throw new Error("Use uma senha com pelo menos 8 caracteres.");
       if(password!==password2)throw new Error("As senhas não conferem.");
-      await client.auth.signUp.email({email,password,name});
+      const result=await client.auth.signUp.email({email,password,name});
+      if(result?.error) throw result.error;
     }else{
-      await client.auth.signIn.email({email,password});
+      const result=await client.auth.signIn.email({email,password});
+      if(result?.error) throw result.error;
+      if(!result?.data?.user && !result?.user) throw new Error("Não foi possível concluir o login. Verifique seu e-mail e senha.");
     }
     await hydrateSession();
   }catch(err){
@@ -132,7 +135,9 @@ async function flushPendingCloud(){
   }catch(e){console.error("[PRF JUCA CLOUD FLUSH]",e);return null}
 }
 async function hydrateSession(){
-  const {data}=await client.auth.getSession();const user=data?.user;
+  const sessionResult=await client.auth.getSession();
+  if(sessionResult?.error) throw sessionResult.error;
+  const data=sessionResult?.data||{};const user=data?.user;
   if(!user){renderAuth("login");return}
   const profile=await ensureProfile(user);window.PRFCLOUD.profile=profile;
   if(!profile){await client.auth.signOut();renderAuth("login","Não foi possível criar seu perfil.","error");return}
