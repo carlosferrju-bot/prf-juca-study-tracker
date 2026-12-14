@@ -1,6 +1,6 @@
 import { put, list, get } from "@vercel/blob";
 
-const SLOTS = new Set(["background","hero","banner"]);
+const SLOTS = new Set(["background","hero","banner","landing"]);
 const MAX = 10 * 1024 * 1024;
 
 function json(data,status=200){
