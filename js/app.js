@@ -50,7 +50,7 @@ function saveDB(){
     console.warn("JUCA MENTOR: sincronização em nuvem falhou; registro mantido localmente.",e);
   }
 }
-function loadTimer(){try{const x=JSON.parse(localStorage.getItem(TKEY))||{};return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,...x}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false}}}
+function loadTimer(){try{const x=JSON.parse(localStorage.getItem(TKEY))||{};return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0,...x}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0}}}
 function saveTimer(){const x={...timer};delete x.interval;localStorage.setItem(TKEY,JSON.stringify(x))}
 function timerSeconds(){if(timer.mode==="countdown"){const base=Math.max(0,Number(timer.remaining)||0);return timer.running&&!timer.paused?Math.max(0,base-Math.floor((Date.now()-timer.startedAt)/1000)):base}return timer.running&&!timer.paused?timer.elapsed+Math.floor((Date.now()-timer.startedAt)/1000):timer.elapsed}
 function timerStudySeconds(){if(timer.mode==="countdown"){const total=Math.max(0,Number(timer.duration)||Math.round((Number(timer.countdownMinutes)||0)*60));return Math.max(0,total-timerSeconds())}return Math.max(0,timerSeconds())}
@@ -591,6 +591,33 @@ const b=c.querySelector('[data-action="save-settings"]');b.onclick=()=>{db.setti
 let timerAudioCtx=null;
 function ensureTimerAudio(){try{if(!timerAudioCtx)timerAudioCtx=new(window.AudioContext||window.webkitAudioContext)();if(timerAudioCtx.state==="suspended")timerAudioCtx.resume();return timerAudioCtx}catch(e){console.warn("JUCA MENTOR: áudio do temporizador indisponível",e);return null}}
 function stopTimerAudio(){try{if(timerAudioCtx)timerAudioCtx.close()}catch(e){}timerAudioCtx=null}
+function playIntervalAlert(){
+  const ctx=ensureTimerAudio();if(!ctx)return;
+  const start=ctx.currentTime,master=ctx.createGain();
+  master.gain.setValueAtTime(0.0001,start);
+  master.gain.exponentialRampToValueAtTime(0.28,start+0.03);
+  master.gain.exponentialRampToValueAtTime(0.0001,start+1.15);
+  master.connect(ctx.destination);
+  const o=ctx.createOscillator();o.type="square";o.connect(master);o.start(start);o.stop(start+1.2);
+  o.frequency.setValueAtTime(720,start);
+  o.frequency.linearRampToValueAtTime(1120,start+0.24);
+  o.frequency.linearRampToValueAtTime(720,start+0.48);
+  o.frequency.setValueAtTime(920,start+0.58);
+  o.frequency.linearRampToValueAtTime(1250,start+0.82);
+  o.frequency.linearRampToValueAtTime(920,start+1.06);
+  setTimeout(()=>{try{master.disconnect()}catch(e){}},1500);
+}
+function checkTimerIntervalAlert(seconds){
+  if(timer.mode!=="stopwatch"||!timer.running||timer.paused||!timer.intervalEnabled)return;
+  const every=Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60;
+  const mark=Math.floor(seconds/every);
+  if(mark>0 && mark>(Number(timer.intervalLastMark)||0)){
+    timer.intervalLastMark=mark;
+    saveTimer();
+    playIntervalAlert();
+    toast("🔊 Intervalo de estudo: "+Math.round(seconds/60)+" min concluídos.");
+  }
+}
 function playPoliceAlarm(){
   const ctx=ensureTimerAudio();if(!ctx)return;
   const master=ctx.createGain();master.gain.setValueAtTime(0.0001,ctx.currentTime);master.gain.exponentialRampToValueAtTime(0.22,ctx.currentTime+0.08);master.connect(ctx.destination);
@@ -616,8 +643,11 @@ $$("[data-timer]",el).forEach(b=>b.onclick=e=>{e.stopPropagation();timerAction(b
 $("#timer-sub",el).onchange=e=>{timer.subject=e.target.value;saveTimer()};
 const mins=$("#timer-minutes",el);
 if(mins)mins.onchange=e=>{if(timer.running)return;timer.countdownMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.remaining=timer.countdownMinutes*60;timer.duration=timer.countdownMinutes*60;saveTimer();renderTimer()};
+const intervalEnabled=$("#timer-interval-enabled",el),intervalMinutes=$("#timer-interval-minutes",el);
+if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/Math.max(1,Math.round(Number(timer.intervalMinutes)||25))/60);saveTimer();renderTimer()};
+if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(240,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};
 if(timerTick)clearInterval(timerTick);
-if(timer.running&&!timer.paused){timerTick=setInterval(()=>{const seconds=timerSeconds(),cl=$("#study-timer .clock");if(cl)cl.textContent=secTime(seconds);if(timer.mode==="countdown"&&seconds<=0)completeCountdown()},250)}
+if(timer.running&&!timer.paused){timerTick=setInterval(()=>{const seconds=timerSeconds(),cl=$("#study-timer .clock");if(cl)cl.textContent=secTime(seconds);checkTimerIntervalAlert(seconds);if(timer.mode==="countdown"&&seconds<=0)completeCountdown()},250)}
 }
 function timerAction(a){
 if(a==="min"){timer.minimized=!timer.minimized;saveTimer();renderTimer();return}
@@ -629,7 +659,9 @@ if(a==="start")startTimer();if(a==="pause")pauseTimer();if(a==="resume")resumeTi
 function startTimer(){
 timer.subject=timer.subject||D.subjects[0]?.id||"";
 if(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60));ensureTimerAudio()}else{timer.elapsed=timer.elapsed||0}
-timer.running=true;timer.paused=false;timer.startedAt=Date.now();timer.minimized=false;saveTimer();renderTimer();toast(timer.mode==="countdown"?"Temporizador iniciado.":"Cronômetro iniciado.")
+timer.running=true;timer.paused=false;timer.startedAt=Date.now();timer.minimized=false;
+if(timer.mode==="stopwatch"&&timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));
+saveTimer();renderTimer();toast(timer.mode==="countdown"?"Temporizador iniciado.":(timer.intervalEnabled?"Cronômetro iniciado com alerta de intervalo.":"Cronômetro iniciado."))
 }
 function pauseTimer(){
 if(timer.mode==="countdown")timer.remaining=timerSeconds();else timer.elapsed=timerSeconds();
@@ -642,7 +674,7 @@ timer.startedAt=Date.now();timer.running=true;timer.paused=false;ensureTimerAudi
 function resetTimer(){
 if(!confirm("Zerar o cronômetro? O tempo atual será perdido."))return;
 const subject=timer.subject||D.subjects[0]?.id||"",mode=timer.mode==="countdown"?"countdown":"stopwatch",minutes=Math.max(1,Math.round(Number(timer.countdownMinutes)||25));
-timer={running:false,paused:false,subject,startedAt:0,elapsed:0,mode,countdownMinutes:minutes,remaining:mode==="countdown"?minutes*60:0,duration:mode==="countdown"?minutes*60:0,minimized:false};
+timer={running:false,paused:false,subject,startedAt:0,elapsed:0,mode,countdownMinutes:minutes,remaining:mode==="countdown"?minutes*60:0,duration:mode==="countdown"?minutes*60:0,minimized:false,intervalEnabled:!!timer.intervalEnabled,intervalMinutes:Math.max(1,Math.round(Number(timer.intervalMinutes)||25)),intervalLastMark:0};
 saveTimer();renderTimer();stopTimerAudio();toast("Cronômetro zerado.")
 }
 function finishTimer(){
