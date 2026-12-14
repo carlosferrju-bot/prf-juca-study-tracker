@@ -84,22 +84,14 @@ async function submitAuth(e){
       const result=await client.auth.signUp.email({email,password,name});
       if(result?.error) throw result.error;
     }else{
-      // Login direto pela API do Neon Auth: evita depender do adaptador do SDK
-      // e garante que o cookie de sessão seja gravado no navegador.
-      const response=await fetch(cfg.authUrl+"/sign-in/email",{
-        method:"POST",
-        credentials:"include",
-        headers:{"Content-Type":"application/json","Accept":"application/json"},
-        body:JSON.stringify({email,password})
-      });
-      let result=null;
-      try{result=await response.json()}catch(_){}
-      if(!response.ok){
-        throw new Error(result?.message||result?.error?.message||"E-mail ou senha inválidos.");
-      }
-      if(result?.error)throw new Error(result.error.message||"Não foi possível concluir o login.");
+      // Use o SDK oficial do Neon Auth para que ele registre o token da sessão
+      // no gerenciador interno e o injete automaticamente nas consultas ao Data API.
+      const result=await client.auth.signIn.email({email,password});
+      if(result?.error)throw result.error;
+      const user=result?.data?.user;
+      if(!user)throw new Error("Login realizado, mas o usuário não foi retornado pelo Neon Auth.");
+      await hydrateSession(user);
     }
-    await hydrateSession();
   }catch(err){
     const msg=err?.message||"Não foi possível concluir o acesso.";
     setMessage(root,msg,"error");
@@ -145,14 +137,15 @@ async function flushPendingCloud(){
     return pending;
   }catch(e){console.error("[PRF JUCA CLOUD FLUSH]",e);return null}
 }
-async function hydrateSession(){
-  const sessionResult=await client.auth.getSession();
-  if(sessionResult?.error) throw sessionResult.error;
-  // Neon Auth retorna o objeto de sessão em data.session.
-  // Mantemos compatibilidade com respostas que já tragam data.user.
-  const data=sessionResult?.data||{};
-  const session=data?.session||data;
-  const user=session?.user||data?.user;
+async function hydrateSession(userOverride=null){
+  let user=userOverride;
+  if(!user){
+    const sessionResult=await client.auth.getSession();
+    if(sessionResult?.error) throw sessionResult.error;
+    const data=sessionResult?.data||{};
+    // Neon SDK: getSession() retorna { data: session }, e a sessão contém user.
+    user=data?.user||data?.session?.user;
+  }
   if(!user){renderAuth("login");return}
   const profile=await ensureProfile(user);window.PRFCLOUD.profile=profile;
   if(!profile){await client.auth.signOut();renderAuth("login","Não foi possível criar seu perfil.","error");return}
