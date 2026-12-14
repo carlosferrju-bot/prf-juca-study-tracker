@@ -126,6 +126,7 @@ function media(c){
   if(me?.role!=="admin"){c.innerHTML='<section class="section-card"><h2>Acesso restrito</h2><p class="muted">Esta área é exclusiva do administrador.</p></section>';return}
   const slots=[
     {id:"background",name:"Background do site",desc:"Imagem de fundo geral da plataforma. Recomendo 1920×1080 ou maior.",accept:"image/*"},
+    {id:"landing",name:"Página de apresentação",desc:"Imagem/personagem principal exibido na página de apresentação antes do login.",accept:"image/*"},
     {id:"hero",name:"Imagem principal",desc:"Imagem/personagem usada no destaque do Dashboard.",accept:"image/*"},
     {id:"banner",name:"Banner promocional",desc:"Arte para divulgação, personagens, campanhas e chamadas do JUCA.",accept:"image/*"}
   ];
