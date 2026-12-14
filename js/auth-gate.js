@@ -56,7 +56,20 @@ function injectStyles(){
   document.head.appendChild(s);
 }
 function setBodyMode(){document.body.classList.add("auth-mode")}
-async function loadLandingMedia(){try{const r=await fetch("/api/site-media?ts="+Date.now(),{cache:"no-store"});if(!r.ok)return;const d=await r.json();landingMedia=d?.landing||"";if(landingMedia){document.querySelectorAll("[data-landing-image]").forEach(img=>img.src=landingMedia)}}catch(e){console.warn("PRF JUCA landing media:",e)}}
+async function loadLandingMedia(){
+  try{
+    const r=await fetch("/api/site-media?ts="+Date.now(),{cache:"no-store"});
+    if(!r.ok)return;
+    const d=await r.json();
+    landingMedia=d?.landing||"";
+    if(landingMedia){
+      document.querySelectorAll("[data-landing-image]").forEach(img=>{
+        const base=landingMedia;
+        img.src=base+(base.includes("?")?"&":"?")+"refresh="+Date.now();
+      });
+    }
+  }catch(e){console.warn("PRF JUCA landing media:",e)}
+}
 function openAccess(){
   accessRequested=true;
   if(!client){ renderLanding("Preparando seu acesso…"); return; }
@@ -266,7 +279,7 @@ window.PRFCLOUD={
 };
 
 async function boot(){
-  injectStyles();setBodyMode();renderLanding();
+  injectStyles();setBodyMode();renderLanding();loadLandingMedia();
   try{
     const mod=await import("https://esm.sh/@neon/neon-js?bundle");
     client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
