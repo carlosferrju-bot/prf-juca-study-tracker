@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 const cfg=window.PRF_NEON||{};
-let client=null,screenMode="login",busy=false,accessRequested=false;
+let client=null,screenMode="login",busy=false,accessRequested=false,landingMedia="";
 window.PRFCLOUD_READY=false;
 
 function injectStyles(){
@@ -56,6 +56,7 @@ function injectStyles(){
   document.head.appendChild(s);
 }
 function setBodyMode(){document.body.classList.add("auth-mode")}
+async function loadLandingMedia(){try{const r=await fetch("/api/site-media?ts="+Date.now(),{cache:"no-store"});if(!r.ok)return;const d=await r.json();landingMedia=d?.landing||"";if(landingMedia){document.querySelectorAll("[data-landing-image]").forEach(img=>img.src=landingMedia)}}catch(e){console.warn("PRF JUCA landing media:",e)}}
 function openAccess(){
   accessRequested=true;
   if(!client){ renderLanding("Preparando seu acesso…"); return; }
@@ -80,7 +81,7 @@ function renderLanding(status=""){
       <div class="juca-hero-visual">
         <div class="juca-glow"></div>
         <div class="juca-orbit o1"></div><div class="juca-orbit o2"></div>
-        <div class="juca-mascot-wrap" id="juca-mascot"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><span class="juca-bubble" id="juca-bubble">Fala, concurseiro! 👊<br>Eu vou te ajudar a transformar estudo em resultado.</span></div>
+        <div class="juca-mascot-wrap" id="juca-mascot"><img data-landing-image src="${landingMedia||"/assets/juca-mentor.webp"}" alt="Juca Mentor"><span class="juca-bubble" id="juca-bubble">Fala, concurseiro! 👊<br>Eu vou te ajudar a transformar estudo em resultado.</span></div>
         <div class="juca-float f1"><b>90%</b><span>aproveitamento</span></div>
         <div class="juca-float f2"><b>+20</b><span>questões</span></div>
         <div class="juca-float f3"><b>7 dias</b><span>visão de estudo</span></div>
@@ -103,7 +104,7 @@ function renderLanding(status=""){
       <div><span class="juca-pill">COMO FUNCIONA</span><h2>Você estuda.<br>O JUCA organiza os dados.</h2><p>Quanto mais você registra, mais clara fica sua evolução. A plataforma transforma sua rotina em informações que ajudam você a decidir onde colocar seu próximo esforço.</p></div>
       <div class="juca-steps"><div><b>01</b><strong>Planeje</strong><span>Defina o que precisa estudar.</span></div><div><b>02</b><strong>Execute</strong><span>Estude e registre sua rotina.</span></div><div><b>03</b><strong>Analise</strong><span>Veja acertos, erros e desempenho.</span></div><div><b>04</b><strong>Ajuste</strong><span>Use os dados para melhorar.</span></div></div>
     </section>
-    <section class="juca-final"><div class="juca-final-mascot"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"></div><div><span class="juca-pill">SEU PRÓXIMO PASSO</span><h2>Pronto para conhecer<br>seu novo centro de estudos?</h2><p>Entre na plataforma e comece a transformar preparação em progresso.</p><button class="juca-primary" id="landing-final">Entrar no PRF JUCA <span>→</span></button></div></section>
+    <section class="juca-final"><div class="juca-final-mascot"><img data-landing-image src="${landingMedia||"/assets/juca-mentor.webp"}" alt="Juca Mentor"></div><div><span class="juca-pill">SEU PRÓXIMO PASSO</span><h2>Pronto para conhecer<br>seu novo centro de estudos?</h2><p>Entre na plataforma e comece a transformar preparação em progresso.</p><button class="juca-primary" id="landing-final">Entrar no PRF JUCA <span>→</span></button></div></section>
     <footer class="juca-footer">PRF JUCA · Central de Aprovação · Sua preparação, seus dados, sua evolução.</footer>
   </main>`;
   const msgs=["Fala, concurseiro! 👊","Seu próximo nível começa com consistência. 🚀","Não sabe o que estudar? Vamos organizar. 🧠","Questões erradas também são progresso — se você aprender com elas. 🎯"];
@@ -171,6 +172,8 @@ async function submitAuth(e){
       await client.auth.signUp.email({email,password,name});
     }else{
       await client.auth.signIn.email({email,password});
+      await hydrateSession();
+      return;
     }
     window.PRFCLOUD_READY=true;
   }catch(err){
