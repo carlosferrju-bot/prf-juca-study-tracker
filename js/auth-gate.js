@@ -278,14 +278,22 @@ window.PRFCLOUD={
 
 async function boot(){
   injectStyles();setBodyMode();
-  // Busca a mídia da landing ANTES de renderizar para evitar o flash da imagem padrão.
-  await loadLandingMedia();
-  renderLanding();
   try{
-    const mod=await import("https://esm.sh/@neon/neon-js?bundle");
+    // Inicializa autenticação ANTES de renderizar a landing.
+    // Assim, quem já possui uma sessão ativa vai direto para a plataforma
+    // mesmo ao pressionar F5, sem passar pela página de apresentação.
+    const [,mod]=await Promise.all([
+      loadLandingMedia(),
+      import("https://esm.sh/@neon/neon-js?bundle")
+    ]);
     client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
     window.PRFCLOUD.client=client;
-    if(accessRequested) await hydrateSession();
+    const {data}=await client.auth.getSession();
+    if(data?.user){
+      await hydrateSession();
+    }else{
+      renderLanding();
+    }
   }catch(err){
     document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Estudos</span></div></div><span class="auth-kicker">ERRO DE CONFIGURAÇÃO</span><h1 class="auth-title">Não foi possível conectar ao banco</h1><div class="auth-status">${esc(err?.message||"Falha ao carregar o cliente de autenticação.")}</div></section></div>`;
   }
