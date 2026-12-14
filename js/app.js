@@ -644,7 +644,7 @@ $("#timer-sub",el).onchange=e=>{timer.subject=e.target.value;saveTimer()};
 const mins=$("#timer-minutes",el);
 if(mins)mins.onchange=e=>{if(timer.running)return;timer.countdownMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.remaining=timer.countdownMinutes*60;timer.duration=timer.countdownMinutes*60;saveTimer();renderTimer()};
 const intervalEnabled=$("#timer-interval-enabled",el),intervalMinutes=$("#timer-interval-minutes",el);
-if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/Math.max(1,Math.round(Number(timer.intervalMinutes)||25))/60);saveTimer();renderTimer()};
+if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));saveTimer();renderTimer()};
 if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(240,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};
 if(timerTick)clearInterval(timerTick);
 if(timer.running&&!timer.paused){timerTick=setInterval(()=>{const seconds=timerSeconds(),cl=$("#study-timer .clock");if(cl)cl.textContent=secTime(seconds);checkTimerIntervalAlert(seconds);if(timer.mode==="countdown"&&seconds<=0)completeCountdown()},250)}
