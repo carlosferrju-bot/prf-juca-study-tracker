@@ -48,7 +48,7 @@ function renderAuth(mode="login",message="",type=""){
       <div class="auth-field"><label>E-mail</label><input id="auth-email" type="email" required autocomplete="email" placeholder="voce@exemplo.com"></div>
       <div class="auth-field"><label>Senha</label><input id="auth-password" type="password" required autocomplete="${mode==="signup"?"new-password":"current-password"}" placeholder="${mode==="signup"?"Mínimo recomendado: 8 caracteres":"Sua senha"}"></div>
       ${mode==="signup"?'<div class="auth-field"><label>Confirmar senha</label><input id="auth-password2" type="password" required autocomplete="new-password" placeholder="Repita a senha"></div>':""}
-      <button class="auth-submit" type="submit">${mode==="signup"?"Solicitar acesso":"Entrar"}</button>
+      <button class="auth-submit" id="auth-submit" type="submit">${mode==="signup"?"Solicitar acesso":"Entrar"}</button>
     </form>
     <button class="auth-secondary" id="auth-toggle" type="button">${mode==="signup"?"Já tenho acesso":"Ainda não tenho acesso"}</button>
     ${mode==="login"?'<div class="auth-links"><button class="auth-link" id="auth-forgot" type="button">Esqueci minha senha</button><span></span></div>':""}
@@ -75,7 +75,7 @@ function renderForgot(){
 }
 async function submitAuth(e){
   e.preventDefault();if(busy)return;busy=true;const root=document.getElementById("app");
-  setMessage(root,"","");const email=root.querySelector("#auth-email").value.trim().toLowerCase();const password=root.querySelector("#auth-password").value;
+  setMessage(root,"","");const submit=root.querySelector("#auth-submit");if(submit){submit.disabled=true;submit.textContent="Entrando…"}const email=root.querySelector("#auth-email").value.trim().toLowerCase();const password=root.querySelector("#auth-password").value;
   try{
     if(screenMode==="signup"){
       const name=root.querySelector("#auth-name").value.trim();const password2=root.querySelector("#auth-password2").value;
@@ -84,15 +84,26 @@ async function submitAuth(e){
       const result=await client.auth.signUp.email({email,password,name});
       if(result?.error) throw result.error;
     }else{
-      const result=await client.auth.signIn.email({email,password});
-      if(result?.error) throw result.error;
-      if(!result?.data?.user && !result?.user) throw new Error("Não foi possível concluir o login. Verifique seu e-mail e senha.");
+      // Login direto pela API do Neon Auth: evita depender do adaptador do SDK
+      // e garante que o cookie de sessão seja gravado no navegador.
+      const response=await fetch(cfg.authUrl+"/sign-in/email",{
+        method:"POST",
+        credentials:"include",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({email,password})
+      });
+      let result=null;
+      try{result=await response.json()}catch(_){}
+      if(!response.ok){
+        throw new Error(result?.message||result?.error?.message||"E-mail ou senha inválidos.");
+      }
+      if(result?.error)throw new Error(result.error.message||"Não foi possível concluir o login.");
     }
     await hydrateSession();
   }catch(err){
     const msg=err?.message||"Não foi possível concluir o acesso.";
     setMessage(root,msg,"error");
-  }finally{busy=false}
+  }finally{busy=false;const submit=document.getElementById("auth-submit");if(submit){submit.disabled=false;submit.textContent=screenMode==="signup"?"Solicitar acesso":"Entrar"}}
 }
 async function ensureProfile(user){
   let {data,error}=await client.from("profiles").select("*").eq("id",user.id).limit(1);
