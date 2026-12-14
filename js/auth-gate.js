@@ -148,7 +148,11 @@ async function flushPendingCloud(){
 async function hydrateSession(){
   const sessionResult=await client.auth.getSession();
   if(sessionResult?.error) throw sessionResult.error;
-  const data=sessionResult?.data||{};const user=data?.user;
+  // Neon Auth retorna o objeto de sessão em data.session.
+  // Mantemos compatibilidade com respostas que já tragam data.user.
+  const data=sessionResult?.data||{};
+  const session=data?.session||data;
+  const user=session?.user||data?.user;
   if(!user){renderAuth("login");return}
   const profile=await ensureProfile(user);window.PRFCLOUD.profile=profile;
   if(!profile){await client.auth.signOut();renderAuth("login","Não foi possível criar seu perfil.","error");return}
