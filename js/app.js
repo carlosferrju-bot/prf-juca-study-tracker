@@ -646,8 +646,16 @@ if(mins)mins.onchange=e=>{if(timer.running)return;timer.countdownMinutes=Math.mi
 const intervalEnabled=$("#timer-interval-enabled",el),intervalMinutes=$("#timer-interval-minutes",el);
 if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));saveTimer();renderTimer()};
 if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};$("[data-interval-preset]",el).forEach(b=>b.onclick=e=>{if(timer.running)return;timer.intervalMinutes=Number(b.dataset.intervalPreset)||25;timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()});
-if(timerTick)clearInterval(timerTick);
-if(timer.running&&!timer.paused){timerTick=setInterval(()=>{const seconds=timerSeconds(),cl=$("#study-timer .clock");if(cl)cl.textContent=secTime(seconds);checkTimerIntervalAlert(seconds);if(timer.mode==="countdown"&&seconds<=0)completeCountdown()},250)}
+if(!timerTick){
+  timerTick=setInterval(()=>{
+    if(!timer.running||timer.paused)return;
+    const seconds=timerSeconds();
+    const cl=$("#study-timer .clock");
+    if(cl)cl.textContent=secTime(seconds);
+    checkTimerIntervalAlert(seconds);
+    if(timer.mode==="countdown"&&seconds<=0)completeCountdown();
+  },250);
+}
 }
 function timerAction(a){
 if(a==="min"){timer.minimized=!timer.minimized;saveTimer();renderTimer();return}
