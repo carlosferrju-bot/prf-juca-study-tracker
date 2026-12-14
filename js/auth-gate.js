@@ -88,8 +88,18 @@ async function submitAuth(e){
       // no gerenciador interno e o injete automaticamente nas consultas ao Data API.
       const result=await client.auth.signIn.email({email,password});
       if(result?.error)throw result.error;
-      const user=result?.data?.user;
-      if(!user)throw new Error("Login realizado, mas o usuário não foi retornado pelo Neon Auth.");
+
+      // O Neon/Better Auth pode retornar a sessão em formatos diferentes
+      // conforme a versão do cliente. Após o sign-in, lemos a sessão oficial
+      // do próprio cliente e extraímos o usuário dela.
+      const sessionResult=await client.auth.getSession();
+      if(sessionResult?.error)throw sessionResult.error;
+      const sessionData=sessionResult?.data||{};
+      const session=sessionData?.session||sessionData;
+      const user=session?.user||sessionData?.user||result?.data?.user||result?.data?.session?.user;
+      if(!user){
+        throw new Error("O login foi aceito, mas a sessão não foi recuperada pelo navegador. Tente novamente.");
+      }
       await hydrateSession(user);
     }
   }catch(err){
