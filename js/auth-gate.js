@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 const cfg=window.PRF_NEON||{};
-let client=null,screenMode="login",busy=false;
+let client=null,screenMode="login",busy=false,accessRequested=false;
 window.PRFCLOUD_READY=false;
 
 function injectStyles(){
@@ -34,7 +34,8 @@ function injectStyles(){
 }
 function setBodyMode(){document.body.classList.add("auth-mode")}
 function openAccess(){
-  if(!client){ renderLanding("Conectando à central de acesso…"); return; }
+  accessRequested=true;
+  if(!client){ renderLanding("Preparando seu acesso…"); return; }
   hydrateSession();
 }
 function renderLanding(status=""){
@@ -239,12 +240,12 @@ window.PRFCLOUD={
 };
 
 async function boot(){
-  injectStyles();setBodyMode();
+  injectStyles();setBodyMode();renderLanding();
   try{
     const mod=await import("https://esm.sh/@neon/neon-js?bundle");
     client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
     window.PRFCLOUD.client=client;
-    await hydrateSession();
+    if(accessRequested) await hydrateSession();
   }catch(err){
     document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Estudos</span></div></div><span class="auth-kicker">ERRO DE CONFIGURAÇÃO</span><h1 class="auth-title">Não foi possível conectar ao banco</h1><div class="auth-status">${esc(err?.message||"Falha ao carregar o cliente de autenticação.")}</div></section></div>`;
   }
