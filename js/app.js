@@ -573,4 +573,3 @@ async function bootCloudApp(){
 }
 window.addEventListener("prf-auth-ready",bootCloudApp,{once:true});
 if(window.PRFCLOUD_READY) bootCloudApp();
-})();
