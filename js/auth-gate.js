@@ -59,16 +59,14 @@ function setBodyMode(){document.body.classList.add("auth-mode")}
 async function loadLandingMedia(){
   try{
     const r=await fetch("/api/site-media?ts="+Date.now(),{cache:"no-store"});
-    if(!r.ok)return;
+    if(!r.ok)return "";
     const d=await r.json();
     landingMedia=d?.landing||"";
-    if(landingMedia){
-      document.querySelectorAll("[data-landing-image]").forEach(img=>{
-        const base=landingMedia;
-        img.src=base+(base.includes("?")?"&":"?")+"refresh="+Date.now();
-      });
-    }
-  }catch(e){console.warn("PRF JUCA landing media:",e)}
+    return landingMedia;
+  }catch(e){
+    console.warn("PRF JUCA landing media:",e);
+    return "";
+  }
 }
 function openAccess(){
   accessRequested=true;
@@ -279,7 +277,10 @@ window.PRFCLOUD={
 };
 
 async function boot(){
-  injectStyles();setBodyMode();renderLanding();loadLandingMedia();
+  injectStyles();setBodyMode();
+  // Busca a mídia da landing ANTES de renderizar para evitar o flash da imagem padrão.
+  await loadLandingMedia();
+  renderLanding();
   try{
     const mod=await import("https://esm.sh/@neon/neon-js?bundle");
     client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
