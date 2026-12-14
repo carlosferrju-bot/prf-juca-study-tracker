@@ -124,7 +124,7 @@ function init(){
         const target=m.dataset.editId?d.flashcards.find(x=>x.id===m.dataset.editId):null;
         if(target)Object.assign(target,p);else d.flashcards.push(normal(p));
         save(d);m.remove();document.body.style.removeProperty("overflow");enhance();
-      }}
+      }
     });
   }
   mo=new MutationObserver(()=>{
