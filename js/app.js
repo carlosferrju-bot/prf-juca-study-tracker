@@ -607,7 +607,12 @@ function openModal(){if(modal==="edit")renderModal();else if(modal?.type==="flas
 function scrollTimer(){const el=$("#study-timer");if(el){timer.minimized=false;saveTimer();renderTimer()}}
 function toast(msg){const old=$(".toast");old?.remove();const d=document.createElement("div");d.className="toast";d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();scrollTimer()}});
-document.addEventListener("click",e=>{\n  const timerBtn=e.target.closest?.('[data-action="timer-open"]');\n  if(timerBtn){e.preventDefault();e.stopPropagation();scrollTimer();return}\n  const a=e.target.closest?.('[data-action="cloud-signout"]');\n  if(a){e.preventDefault();window.PRFCLOUD?.signOut?.()}\n});
+document.addEventListener("click",e=>{
+  const timerBtn=e.target.closest?.('[data-action="timer-open"]');
+  if(timerBtn){e.preventDefault();e.stopPropagation();scrollTimer();return}
+  const a=e.target.closest?.('[data-action="cloud-signout"]');
+  if(a){e.preventDefault();window.PRFCLOUD?.signOut?.()}
+});
 
 async function bootCloudApp(){
   try{
