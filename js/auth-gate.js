@@ -2,9 +2,6 @@
 const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 const cfg=window.PRF_NEON||{};
 let client=null,screenMode="login",busy=false;
-function withTimeout(promise,message,ms=15000){
-  return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(message)),ms))]);
-}
 window.PRFCLOUD_READY=false;
 
 function injectStyles(){
@@ -51,7 +48,7 @@ function renderAuth(mode="login",message="",type=""){
       <div class="auth-field"><label>E-mail</label><input id="auth-email" type="email" required autocomplete="email" placeholder="voce@exemplo.com"></div>
       <div class="auth-field"><label>Senha</label><input id="auth-password" type="password" required autocomplete="${mode==="signup"?"new-password":"current-password"}" placeholder="${mode==="signup"?"Mínimo recomendado: 8 caracteres":"Sua senha"}"></div>
       ${mode==="signup"?'<div class="auth-field"><label>Confirmar senha</label><input id="auth-password2" type="password" required autocomplete="new-password" placeholder="Repita a senha"></div>':""}
-      <button class="auth-submit" id="auth-submit" type="submit">${mode==="signup"?"Solicitar acesso":"Entrar"}</button>
+      <button class="auth-submit" type="submit">${mode==="signup"?"Solicitar acesso":"Entrar"}</button>
     </form>
     <button class="auth-secondary" id="auth-toggle" type="button">${mode==="signup"?"Já tenho acesso":"Ainda não tenho acesso"}</button>
     ${mode==="login"?'<div class="auth-links"><button class="auth-link" id="auth-forgot" type="button">Esqueci minha senha</button><span></span></div>':""}
@@ -74,57 +71,38 @@ function renderForgot(){
     <div id="auth-message" class="auth-msg" style="display:none"></div>
   </section></div>`;
   root.querySelector("#back-login").onclick=()=>renderAuth("login");
-  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{const result=await client.auth.requestPasswordReset({email,redirectTo:location.origin});if(result?.error)throw result.error;setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
+  root.querySelector("#forgot-form").onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const email=root.querySelector("#forgot-email").value.trim();try{await client.auth.requestPasswordReset({email,redirectTo:location.origin});setMessage(root,"Se o e-mail estiver cadastrado, a recuperação foi enviada.","ok")}catch(err){setMessage(root,err?.message||"Não foi possível solicitar a recuperação.","error")}finally{busy=false}};
 }
 async function submitAuth(e){
   e.preventDefault();if(busy)return;busy=true;const root=document.getElementById("app");
-  setMessage(root,"","");const submit=root.querySelector("#auth-submit");if(submit){submit.disabled=true;submit.textContent="Entrando…"}const email=root.querySelector("#auth-email").value.trim().toLowerCase();const password=root.querySelector("#auth-password").value;
+  setMessage(root,"","");const email=root.querySelector("#auth-email").value.trim().toLowerCase();const password=root.querySelector("#auth-password").value;
   try{
     if(screenMode==="signup"){
       const name=root.querySelector("#auth-name").value.trim();const password2=root.querySelector("#auth-password2").value;
       if(password.length<8)throw new Error("Use uma senha com pelo menos 8 caracteres.");
       if(password!==password2)throw new Error("As senhas não conferem.");
-      const result=await client.auth.signUp.email({email,password,name});
-      if(result?.error) throw result.error;
+      await client.auth.signUp.email({email,password,name});
     }else{
-      // Login vanilla do Better Auth: o próprio signIn retorna data.user.
-      // Não fazemos um segundo getSession() aqui, pois isso pode bloquear o
-      // fluxo no navegador mesmo quando a autenticação já foi concluída.
-      const result=await withTimeout(
-        client.auth.signIn.email({email,password}),
-        "O servidor de autenticação demorou para responder."
-      );
-      if(result?.error)throw result.error;
-      const user=result?.data?.user;
-      if(!user)throw new Error("O login foi aceito, mas o usuário não foi retornado pelo Neon Auth.");
-      await hydrateSession(user);
+      await client.auth.signIn.email({email,password});
     }
+    await hydrateSession();
   }catch(err){
     const msg=err?.message||"Não foi possível concluir o acesso.";
     setMessage(root,msg,"error");
-  }finally{busy=false;const submit=document.getElementById("auth-submit");if(submit){submit.disabled=false;submit.textContent=screenMode==="signup"?"Solicitar acesso":"Entrar"}}
+  }finally{busy=false}
 }
 async function ensureProfile(user){
-  let {data,error}=await withTimeout(
-    client.from("profiles").select("*").eq("id",user.id).limit(1),
-    "A sessão foi criada, mas o banco demorou para carregar seu perfil."
-  );
+  let {data,error}=await client.from("profiles").select("*").eq("id",user.id).limit(1);
   if(error)throw error;
   if(!data?.length){
-    const ins=await withTimeout(
-      client.from("profiles").insert({id:user.id,email:user.email,name:user.name||""}).select(),
-      "A sessão foi criada, mas não foi possível criar/carregar seu perfil."
-    );
+    const ins=await client.from("profiles").insert({id:user.id,email:user.email,name:user.name||""}).select();
     if(ins.error)throw ins.error;
     data=ins.data||[];
   }
   return data?.[0]||null;
 }
 async function getStudyState(userId){
-  const {data,error}=await withTimeout(
-    client.from("study_state").select("state,updated_at").eq("user_id",userId).limit(1),
-    "Seu perfil foi localizado, mas o estado dos estudos demorou para carregar."
-  );
+  const {data,error}=await client.from("study_state").select("state,updated_at").eq("user_id",userId).limit(1);
   if(error)throw error;return data?.[0]||null;
 }
 async function saveStudyState(state,attempt=0){
@@ -153,15 +131,8 @@ async function flushPendingCloud(){
     return pending;
   }catch(e){console.error("[PRF JUCA CLOUD FLUSH]",e);return null}
 }
-async function hydrateSession(userOverride=null){
-  let user=userOverride;
-  if(!user){
-    const sessionResult=await client.auth.getSession();
-    if(sessionResult?.error) throw sessionResult.error;
-    const data=sessionResult?.data||{};
-    // Neon SDK: getSession() retorna { data: session }, e a sessão contém user.
-    user=data?.user||data?.session?.user;
-  }
+async function hydrateSession(){
+  const {data}=await client.auth.getSession();const user=data?.user;
   if(!user){renderAuth("login");return}
   const profile=await ensureProfile(user);window.PRFCLOUD.profile=profile;
   if(!profile){await client.auth.signOut();renderAuth("login","Não foi possível criar seu perfil.","error");return}
@@ -206,19 +177,9 @@ window.PRFCLOUD={
 
 async function boot(){
   injectStyles();setBodyMode();
-  // Renderiza imediatamente para nunca deixar a aplicação em branco enquanto o cliente Neon carrega.
-  renderAuth("login");
   try{
-    const mod=await import("https://esm.sh/@neon/neon-js@0.10.2?bundle");
-    const createClient=mod.createClient;
-    const BetterAuthVanillaAdapter=mod.BetterAuthVanillaAdapter;
-    client=createClient({
-      auth:{
-        adapter:BetterAuthVanillaAdapter(),
-        url:cfg.authUrl
-      },
-      dataApi:{url:cfg.dataApiUrl}
-    });
+    const mod=await import("https://esm.sh/@neon/neon-js?bundle");
+    client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
     window.PRFCLOUD.client=client;
     await hydrateSession();
   }catch(err){
