@@ -49,6 +49,16 @@ function injectStyles(){
   .juca-features{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}.juca-feature{min-height:190px;padding:22px;border:1px solid #14364b;border-radius:18px;background:linear-gradient(145deg,rgba(8,29,45,.9),rgba(5,19,31,.75));cursor:pointer;transition:.25s;position:relative;overflow:hidden}.juca-feature:hover{transform:translateY(-6px);border-color:#00e5ff;box-shadow:0 0 28px rgba(0,229,255,.13)}.juca-feature i{font-style:normal;font-size:26px;color:#00e5ff;text-shadow:0 0 15px #00e5ff}.juca-feature:nth-child(2n) i{color:#39ff14;text-shadow:0 0 15px #39ff14}.juca-feature:nth-child(3n) i{color:#ff2b6d;text-shadow:0 0 15px #ff2b6d}.juca-feature h3{margin:15px 0 7px;font-size:17px}.juca-feature p{margin:0;color:#7992a5;font-size:12px;line-height:1.6}
   .juca-how{display:grid;grid-template-columns:.8fr 1.2fr;gap:60px;align-items:center}.juca-steps{display:grid;grid-template-columns:1fr 1fr;gap:14px}.juca-steps>div{padding:24px;border:1px solid #153b52;border-radius:16px;background:#071a29}.juca-steps b{display:block;color:#00e5ff;font-size:12px}.juca-steps strong{display:block;margin:12px 0 5px;font-size:18px}.juca-steps span{color:#7891a5;font-size:12px}
   .juca-final{display:flex;align-items:center;justify-content:center;gap:50px;margin-bottom:40px;border:1px solid #153b52;border-radius:28px;background:radial-gradient(circle at 20% 50%,rgba(0,229,255,.1),transparent 40%),#071a29}.juca-final-mascot img{width:170px;filter:drop-shadow(0 0 25px rgba(0,229,255,.4))}.juca-footer{text-align:center;padding:30px;color:#526d82;font-size:10px;border-top:1px solid rgba(73,151,190,.12)}
+
+  .juca-nav{position:sticky;top:0;z-index:20;background:rgba(4,16,28,.72);backdrop-filter:blur(16px);transition:.25s}
+  .juca-nav.scrolled{border-bottom-color:rgba(0,229,255,.3);box-shadow:0 8px 35px rgba(0,0,0,.2)}
+  .juca-scroll-progress{position:fixed;z-index:50;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,#00e5ff,#2979ff,#39ff14);box-shadow:0 0 14px #00e5ff;pointer-events:none}
+  .juca-reveal{opacity:0;transform:translateY(35px);transition:opacity .7s ease,transform .7s ease}.juca-reveal.is-visible{opacity:1;transform:none}
+  .juca-feature.is-active{border-color:#00e5ff;box-shadow:0 0 32px rgba(0,229,255,.16),inset 0 0 28px rgba(0,229,255,.025)}
+  .juca-feature.is-active:after{content:"";position:absolute;inset:auto 18px 0;height:2px;background:linear-gradient(90deg,transparent,#00e5ff,transparent);box-shadow:0 0 14px #00e5ff}
+  .juca-mascot-wrap.scroll-focus img{filter:drop-shadow(0 0 42px rgba(0,229,255,.7))}
+  .juca-section,.juca-how,.juca-final{scroll-margin-top:95px}
+  @media(prefers-reduced-motion:reduce){.juca-reveal{transition:none}.juca-glow,.juca-mascot-wrap,.juca-orbit{animation:none!important}}
   @keyframes jFloat{50%{transform:translateY(-12px)}}@keyframes jSpin{to{transform:rotate(342deg)}}@keyframes jGlow{50%{transform:scale(1.12);opacity:.75}}
   @media(max-width:850px){.juca-hero{grid-template-columns:1fr;text-align:center;padding-top:50px}.juca-hero-copy>p{margin:auto}.juca-actions,.juca-proof{justify-content:center}.juca-hero-visual{height:430px}.juca-features{grid-template-columns:repeat(2,1fr)}.juca-how{grid-template-columns:1fr}.juca-final{margin:0 18px 30px;padding:50px 25px}.juca-final-mascot{display:none}}
   @media(max-width:520px){.juca-features{grid-template-columns:1fr}.juca-steps{grid-template-columns:1fr}.juca-hero h1{letter-spacing:-2px}.juca-float{display:none}.juca-mascot-wrap img{width:210px}.juca-orbit.o1{width:300px}.juca-orbit.o2{width:340px}}
@@ -129,6 +139,39 @@ function renderLanding(status=""){
   root.querySelector("#landing-login")?.addEventListener("click",openAccess);
   root.querySelector("#landing-access")?.addEventListener("click",openAccess);
   root.querySelector("#landing-final")?.addEventListener("click",openAccess);
+
+  const landing=root.querySelector(".juca-landing");
+  if(landing){
+    landing.insertAdjacentHTML("afterbegin",'<div class="juca-scroll-progress" id="juca-scroll-progress"></div>');
+    const nav=root.querySelector(".juca-nav"), progress=root.querySelector("#juca-scroll-progress");
+    const sections=[...root.querySelectorAll(".juca-section,.juca-how,.juca-final")];
+    const reveal=[...root.querySelectorAll(".juca-section-head,.juca-feature,.juca-how>div,.juca-steps>div,.juca-final")];
+    reveal.forEach((el,i)=>{el.classList.add("juca-reveal");el.style.transitionDelay=Math.min(i*45,360)+"ms"});
+    const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add("is-visible")}),{threshold:.12});
+    reveal.forEach(el=>io.observe(el));
+    const onScroll=()=>{
+      const max=document.documentElement.scrollHeight-innerHeight;
+      const pct=max>0?(scrollY/max)*100:0;
+      progress.style.width=pct+"%"; nav.classList.toggle("scrolled",scrollY>18);
+      let active=null,best=-Infinity;
+      sections.forEach(s=>{const d=Math.abs(s.getBoundingClientRect().top-120);if(d<best||best===-Infinity){best=d;active=s}});
+      root.querySelectorAll(".juca-feature").forEach(f=>f.classList.remove("is-active"));
+      if(active?.id==="funcionalidades"){const cards=[...root.querySelectorAll(".juca-feature")];const idx=Math.min(cards.length-1,Math.max(0,Math.floor((scrollY-(active.offsetTop-120))/Math.max(1,active.offsetHeight/cards.length))));cards[idx]?.classList.add("is-active")}
+      const mascot=root.querySelector("#juca-mascot"); if(mascot) mascot.classList.toggle("scroll-focus",scrollY>120&&scrollY<document.documentElement.scrollHeight-innerHeight-80);
+    };
+    let ticking=false;window.addEventListener("scroll",()=>{if(!ticking){requestAnimationFrame(()=>{onScroll();ticking=false});ticking=true}},{passive:true});onScroll();
+    const bubble=root.querySelector("#juca-bubble");
+    const cues=[
+      [0,"Comece pelo planejamento: eu te mostro o caminho. 🧭"],
+      [1,"Agora conheça as ferramentas que organizam sua preparação. ⚡"],
+      [2,"Registre suas questões e transforme erros em aprendizado. 🎯"],
+      [3,"No desempenho, seus dados viram decisões. 📊"],
+      [4,"Flashcards ajudam você a revisar no momento certo. 🧠"],
+      [5,"No fim, você enxerga sua evolução em um só lugar. 🚀"]
+    ];
+    const cueObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(!e.isIntersecting)return;const card=e.target,idx=[...root.querySelectorAll(".juca-feature")].indexOf(card),msg=cues[idx]?.[1];if(msg&&bubble){bubble.innerHTML=msg;bubble.classList.add("show");setTimeout(()=>bubble.classList.remove("show"),2800)}}),{threshold:.65});
+    root.querySelectorAll(".juca-feature").forEach(f=>cueObserver.observe(f));
+  }
   if(status){setTimeout(()=>{const b=root.querySelector("#juca-bubble");if(b){b.textContent=status;b.classList.add("show")}},50)}
 }
 
