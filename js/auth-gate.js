@@ -2,6 +2,9 @@
 const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 const cfg=window.PRF_NEON||{};
 let client=null,screenMode="login",busy=false;
+function withTimeout(promise,message,ms=15000){
+  return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(message)),ms))]);
+}
 window.PRFCLOUD_READY=false;
 
 function injectStyles(){
@@ -84,22 +87,16 @@ async function submitAuth(e){
       const result=await client.auth.signUp.email({email,password,name});
       if(result?.error) throw result.error;
     }else{
-      // Use o SDK oficial do Neon Auth para que ele registre o token da sessão
-      // no gerenciador interno e o injete automaticamente nas consultas ao Data API.
-      const result=await client.auth.signIn.email({email,password});
+      // Login vanilla do Better Auth: o próprio signIn retorna data.user.
+      // Não fazemos um segundo getSession() aqui, pois isso pode bloquear o
+      // fluxo no navegador mesmo quando a autenticação já foi concluída.
+      const result=await withTimeout(
+        client.auth.signIn.email({email,password}),
+        "O servidor de autenticação demorou para responder."
+      );
       if(result?.error)throw result.error;
-
-      // O Neon/Better Auth pode retornar a sessão em formatos diferentes
-      // conforme a versão do cliente. Após o sign-in, lemos a sessão oficial
-      // do próprio cliente e extraímos o usuário dela.
-      const sessionResult=await client.auth.getSession();
-      if(sessionResult?.error)throw sessionResult.error;
-      const sessionData=sessionResult?.data||{};
-      const session=sessionData?.session||sessionData;
-      const user=session?.user||sessionData?.user||result?.data?.user||result?.data?.session?.user;
-      if(!user){
-        throw new Error("O login foi aceito, mas a sessão não foi recuperada pelo navegador. Tente novamente.");
-      }
+      const user=result?.data?.user;
+      if(!user)throw new Error("O login foi aceito, mas o usuário não foi retornado pelo Neon Auth.");
       await hydrateSession(user);
     }
   }catch(err){
@@ -108,17 +105,26 @@ async function submitAuth(e){
   }finally{busy=false;const submit=document.getElementById("auth-submit");if(submit){submit.disabled=false;submit.textContent=screenMode==="signup"?"Solicitar acesso":"Entrar"}}
 }
 async function ensureProfile(user){
-  let {data,error}=await client.from("profiles").select("*").eq("id",user.id).limit(1);
+  let {data,error}=await withTimeout(
+    client.from("profiles").select("*").eq("id",user.id).limit(1),
+    "A sessão foi criada, mas o banco demorou para carregar seu perfil."
+  );
   if(error)throw error;
   if(!data?.length){
-    const ins=await client.from("profiles").insert({id:user.id,email:user.email,name:user.name||""}).select();
+    const ins=await withTimeout(
+      client.from("profiles").insert({id:user.id,email:user.email,name:user.name||""}).select(),
+      "A sessão foi criada, mas não foi possível criar/carregar seu perfil."
+    );
     if(ins.error)throw ins.error;
     data=ins.data||[];
   }
   return data?.[0]||null;
 }
 async function getStudyState(userId){
-  const {data,error}=await client.from("study_state").select("state,updated_at").eq("user_id",userId).limit(1);
+  const {data,error}=await withTimeout(
+    client.from("study_state").select("state,updated_at").eq("user_id",userId).limit(1),
+    "Seu perfil foi localizado, mas o estado dos estudos demorou para carregar."
+  );
   if(error)throw error;return data?.[0]||null;
 }
 async function saveStudyState(state,attempt=0){
@@ -203,8 +209,16 @@ async function boot(){
   // Renderiza imediatamente para nunca deixar a aplicação em branco enquanto o cliente Neon carrega.
   renderAuth("login");
   try{
-    const mod=await import("https://esm.sh/@neon/neon-js?bundle");
-    client=mod.createClient({auth:{url:cfg.authUrl},dataApi:{url:cfg.dataApiUrl}});
+    const mod=await import("https://esm.sh/@neon/neon-js@0.10.2?bundle");
+    const createClient=mod.createClient;
+    const BetterAuthVanillaAdapter=mod.BetterAuthVanillaAdapter;
+    client=createClient({
+      auth:{
+        adapter:BetterAuthVanillaAdapter(),
+        url:cfg.authUrl
+      },
+      dataApi:{url:cfg.dataApiUrl}
+    });
     window.PRFCLOUD.client=client;
     await hydrateSession();
   }catch(err){
