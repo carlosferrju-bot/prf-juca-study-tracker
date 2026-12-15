@@ -9,7 +9,7 @@ const richHTML=v=>{
   const tpl=document.createElement("template");tpl.innerHTML=ta.value;
   tpl.content.querySelectorAll("script,style,iframe,object,embed,form,link,meta").forEach(n=>n.remove());
   tpl.content.querySelectorAll("*").forEach(n=>{[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==="href"||a.name==="src")&&/^javascript:/i.test(a.value)))n.removeAttribute(a.name)})});
-  return tpl.innerHTML||esc(raw).replace(/\\n/g,"<br>");
+  return tpl.innerHTML||esc(raw).split(String.fromCharCode(10)).join("<br>");
 };
 const uid=()=>crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const today=()=>new Date().toISOString().slice(0,10);
