@@ -644,9 +644,9 @@ $("#timer-sub",el).onchange=e=>{timer.subject=e.target.value;saveTimer()};
 const mins=$("#timer-minutes",el);
 if(mins)mins.onchange=e=>{if(timer.running)return;timer.countdownMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.remaining=timer.countdownMinutes*60;timer.duration=timer.countdownMinutes*60;saveTimer();renderTimer()};
 const intervalEnabled=$("#timer-interval-enabled",el),intervalMinutes=$("#timer-interval-minutes",el);
-if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));saveTimer();renderTimer()};
+if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled){timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));ensureTimerAudio()}saveTimer();renderTimer()};
 if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};$("[data-interval-preset]",el).forEach(b=>b.onclick=e=>{if(timer.running)return;timer.intervalMinutes=Number(b.dataset.intervalPreset)||25;timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()});
-if(!timerTick){
+// Liga os controles diretamente no DOM atual. Isso evita depender da delegação global e garante que Iniciar/Pausar/Continuar/Zerar/Finalizar respondam mesmo após re-renderizações.\n$("[data-timer]",el).forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();timerAction(b.dataset.timer)});\nif(!timerTick){
   timerTick=setInterval(()=>{
     if(!timer.running||timer.paused)return;
     const seconds=timerSeconds();
@@ -666,7 +666,7 @@ if(a==="start")startTimer();if(a==="pause")pauseTimer();if(a==="resume")resumeTi
 }
 function startTimer(){
 timer.subject=timer.subject||D.subjects[0]?.id||"";
-if(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60));ensureTimerAudio()}else{timer.elapsed=timer.elapsed||0}
+ensureTimerAudio();\nif(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60))}else{timer.elapsed=timer.elapsed||0}
 timer.running=true;timer.paused=false;timer.startedAt=Date.now();timer.minimized=false;
 if(timer.mode==="stopwatch"&&timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));
 saveTimer();renderTimer();toast(timer.mode==="countdown"?"Temporizador iniciado.":(timer.intervalEnabled?"Cronômetro iniciado com alerta de intervalo.":"Cronômetro iniciado."))
