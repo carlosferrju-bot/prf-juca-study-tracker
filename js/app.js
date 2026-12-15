@@ -52,7 +52,7 @@ function saveDB(){
 }
 function loadTimer(){try{const x=JSON.parse(localStorage.getItem(TKEY))||{};return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0,...x}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0}}}
 function saveTimer(){const x={...timer};delete x.interval;localStorage.setItem(TKEY,JSON.stringify(x))}
-function timerSeconds(){if(timer.mode==="countdown"){const base=Math.max(0,Number(timer.remaining)||0);return timer.running&&!timer.paused?Math.max(0,base-Math.floor((Date.now()-timer.startedAt)/1000)):base}return timer.running&&!timer.paused?timer.elapsed+Math.floor((Date.now()-timer.startedAt)/1000):timer.elapsed}
+function timerSeconds(){const started=Number(timer.startedAt)||0;const elapsed=Math.max(0,Number(timer.elapsed)||0);const active=!!timer.running&&!timer.paused&&started>0;const delta=active?Math.max(0,Math.floor((Date.now()-started)/1000)):0;if(timer.mode==="countdown"){const base=Math.max(0,Number(timer.remaining)||0);return active?Math.max(0,base-delta):base}return elapsed+delta}
 function timerStudySeconds(){if(timer.mode==="countdown"){const total=Math.max(0,Number(timer.duration)||Math.round((Number(timer.countdownMinutes)||0)*60));return Math.max(0,total-timerSeconds())}return Math.max(0,timerSeconds())}
 function total(fn=()=>true){return db.records.reduce((a,r)=>a+(fn(r)?Number(r.seconds||0):0),0)}
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
@@ -649,18 +649,9 @@ if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target
 if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};el.querySelectorAll("[data-interval-preset]").forEach(b=>b.onclick=e=>{if(timer.running)return;timer.intervalMinutes=Number(b.dataset.intervalPreset)||25;timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()});
 // Liga os controles diretamente no DOM atual. Isso evita depender da delegação global e garante que Iniciar/Pausar/Continuar/Zerar/Finalizar respondam mesmo após re-renderizações.
 el.querySelectorAll("[data-timer]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();timerAction(b.dataset.timer)});
-if(!timerTick){
-  timerTick=setInterval(()=>{
-    if(!timer.running||timer.paused)return;
-    const seconds=timerSeconds();
-    const cl=$("#study-timer .clock");
-    if(cl)cl.textContent=secTime(seconds);
-    checkTimerIntervalAlert(seconds);
-    if(timer.mode==="countdown"&&seconds<=0)completeCountdown();
-  },250);
+
 }
-}
-function timerAction(a){
+function updateTimerClock(){if(!timer.running||timer.paused)return;const seconds=timerSeconds();const cl=document.querySelector("#study-timer .clock");if(cl)cl.textContent=secTime(seconds);checkTimerIntervalAlert(seconds);if(timer.mode==="countdown"&&seconds<=0)completeCountdown()}\nfunction startTimerClockLoop(){if(timerTick)return;timerTick=setInterval(updateTimerClock,200)}\nfunction timerAction(a){
 if(a==="min"){timer.minimized=!timer.minimized;saveTimer();renderTimer();return}
 if(a==="close"){timer.minimized=true;saveTimer();renderTimer();return}
 if(a==="mode-stopwatch"){if(timer.running)return toast("Pause ou finalize o temporizador antes de trocar o modo.");timer.mode="stopwatch";timer.remaining=0;timer.duration=0;saveTimer();renderTimer();return}
@@ -670,7 +661,7 @@ if(a==="start")startTimer();if(a==="pause")pauseTimer();if(a==="resume")resumeTi
 function startTimer(){
 timer.subject=timer.subject||D.subjects[0]?.id||"";
 ensureTimerAudio();
-if(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60))}else{timer.elapsed=timer.elapsed||0}
+if(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60))}else{timer.elapsed=Math.max(0,Number(timer.elapsed)||0)}
 timer.running=true;timer.paused=false;timer.startedAt=Date.now();timer.minimized=false;
 if(timer.mode==="stopwatch"&&timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));
 saveTimer();renderTimer();toast(timer.mode==="countdown"?"Temporizador iniciado.":(timer.intervalEnabled?"Cronômetro iniciado com alerta de intervalo.":"Cronômetro iniciado."))
@@ -681,7 +672,7 @@ timer.running=true;timer.paused=true;saveTimer();renderTimer();toast("Cronômetr
 }
 function resumeTimer(){
 if(timer.mode==="countdown"&&timerSeconds()<=0)return startTimer();
-timer.startedAt=Date.now();timer.running=true;timer.paused=false;ensureTimerAudio();saveTimer();renderTimer();toast("Cronômetro retomado.")
+timer.startedAt=Date.now();timer.running=true;timer.paused=false;timer.elapsed=Math.max(0,Number(timer.elapsed)||0);ensureTimerAudio();saveTimer();renderTimer();toast("Cronômetro retomado.")
 }
 function resetTimer(){
 if(!confirm("Zerar o cronômetro? O tempo atual será perdido."))return;
@@ -713,7 +704,7 @@ document.addEventListener("click",e=>{
   if(a){e.preventDefault();window.PRFCLOUD?.signOut?.()}
 });
 
-async function bootCloudApp(){
+startTimerClockLoop();\nasync function bootCloudApp(){
   try{
     await loadSiteMedia();
     window.PRF_CUSTOM_EDITAIS={};
