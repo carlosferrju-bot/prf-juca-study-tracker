@@ -615,15 +615,15 @@ function config(c){
 c.innerHTML='<div class="page-head"><div><span class="eyebrow">CONFIGURAÇÕES</span><h1>Metas e prova</h1><p>Defina os parâmetros que orientam o plano e a contagem regressiva.</p></div></div><div class="settings"><section class="panel"><div class="panel-head"><div><span class="section-kicker">OBJETIVO</span><h2>Minha preparação</h2></div></div><div class="setting-row"><div><b>Data da prova</b><span>Atualiza automaticamente os dias restantes.</span></div><input id="set-exam" type="date" value="'+esc(db.settings.examDate)+'"></div><div class="setting-row"><div><b>Meta diária</b><span>Minutos líquidos por dia.</span></div><input id="set-day" type="number" min="0" value="'+db.settings.dailyGoal+'"></div><div class="setting-row"><div><b>Meta semanal</b><span>Usada para distribuir o plano por peso.</span></div><input id="set-week" type="number" min="0" value="'+db.settings.weeklyGoal+'"></div><div class="setting-row"><div><b>Meta mensal</b><span>Referência para o dashboard.</span></div><input id="set-month" type="number" min="0" value="'+db.settings.monthlyGoal+'"></div><div class="form-actions"><button class="btn btn-primary" data-action="save-settings">Salvar configurações</button></div></section><section class="panel"><div class="panel-head"><div><span class="section-kicker">REFERÊNCIA</span><h2>Concurso</h2></div></div><div class="setting-row"><div><b>Edital</b><span>'+esc(D.edital)+'</span></div><strong>Cebraspe</strong></div><div class="setting-row"><div><b>Prova objetiva</b><span>'+D.prova.itens+' itens · '+D.prova.duracao+'</span></div><strong>C/E</strong></div><div class="setting-row"><div><b>Blocos</b><span>55 + 30 + 35 itens</span></div><strong>120</strong></div><div class="notice">O edital oficial é a fonte de referência. O PRF JUCA organiza sua rotina; não substitui publicações oficiais.</div></section></div>';
 const b=c.querySelector('[data-action="save-settings"]');b.onclick=()=>{db.settings.examDate=$("#set-exam").value;db.settings.dailyGoal=Math.max(0,Number($("#set-day").value)||0);db.settings.weeklyGoal=Math.max(0,Number($("#set-week").value)||0);db.settings.monthlyGoal=Math.max(0,Number($("#set-month").value)||0);saveDB();toast("Configurações salvas.");render()}
 }
-let timerAudioCtx=null,intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"};
+let timerAudioCtx=null,intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,keepAlive:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"},intervalAlarmWorker=null;
 function ensureTimerAudio(){try{if(!timerAudioCtx)timerAudioCtx=new(window.AudioContext||window.webkitAudioContext)();if(timerAudioCtx.state==="suspended")timerAudioCtx.resume();return timerAudioCtx}catch(e){console.warn("JUCA MENTOR: áudio do temporizador indisponível",e);return null}}
 function stopIntervalSiren(){
   const x=intervalSiren;
   try{if(x.timer)clearInterval(x.timer)}catch(e){}
   try{if(x.phaseTimer)clearTimeout(x.phaseTimer)}catch(e){}
   [x.osc1,x.osc2,x.noise].forEach(n=>{try{n?.stop()}catch(e){}});
-  [x.master,x.noiseGain].forEach(n=>{try{n?.disconnect()}catch(e){}});
-  intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"};
+  [x.master,x.noiseGain,x.keepAlive].forEach(n=>{try{n?.disconnect()}catch(e){}});
+  intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,keepAlive:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"};
 }
 function stopTimerAudio(){stopIntervalSiren();try{if(timerAudioCtx)timerAudioCtx.close()}catch(e){}timerAudioCtx=null}
 function setSirenSweep(speed){
@@ -677,8 +677,45 @@ function playIntervalAlert(){
     startDisplacementPhase();
   },50000);
 }
-function resetIntervalAlarm(){timer.alarmStartedAt=0;timer.alarmLastMark=0;stopIntervalSiren()}
-function startIntervalAlarm(){if(!timer.intervalEnabled){resetIntervalAlarm();return}timer.alarmStartedAt=Date.now();timer.alarmLastMark=0;stopIntervalSiren();ensureTimerAudio()}
+function stopIntervalAlarmWorker(){try{intervalAlarmWorker?.postMessage({type:"stop"})}catch(e){}try{intervalAlarmWorker?.terminate()}catch(e){}intervalAlarmWorker=null}
+function startIntervalAlarmWorker(){
+  stopIntervalAlarmWorker();
+  try{
+    const code='let id=null;self.onmessage=e=>{const m=e.data||{};if(m.type==="start"){if(id)clearInterval(id);const started=Number(m.startedAt)||Date.now(),every=Math.max(1,Number(m.every)||60);id=setInterval(()=>{const elapsed=Math.max(0,Math.floor((Date.now()-started)/1000));const mark=Math.floor(elapsed/every);if(mark>0)self.postMessage({type:"mark",mark,elapsed})},500)}else if(m.type==="stop"){if(id)clearInterval(id);id=null}};';
+    const blob=new Blob([code],{type:"application/javascript"});
+    intervalAlarmWorker=new Worker(URL.createObjectURL(blob));
+    const started=Number(timer.alarmStartedAt)||Date.now();
+    const every=Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60;
+    intervalAlarmWorker.onmessage=e=>{
+      const m=e.data||{};
+      if(m.type==="mark"&&timer.intervalEnabled&&m.mark>(Number(timer.alarmLastMark)||0)){
+        timer.alarmLastMark=m.mark;
+        playIntervalAlert();
+        toast("🔊 Sonorizador: "+Math.round(m.elapsed/60)+" min.");
+        saveTimer();
+      }
+    };
+    intervalAlarmWorker.postMessage({type:"start",startedAt:started,every});
+  }catch(e){console.warn("JUCA MENTOR: worker do sonorizador indisponível.",e)}
+}
+function resetIntervalAlarm(){timer.alarmStartedAt=0;timer.alarmLastMark=0;stopIntervalAlarmWorker();stopIntervalSiren()}
+function startIntervalAlarm(){
+  if(!timer.intervalEnabled){resetIntervalAlarm();return}
+  timer.alarmStartedAt=Date.now();
+  timer.alarmLastMark=0;
+  stopIntervalSiren();
+  const ctx=ensureTimerAudio();
+  if(ctx){
+    try{
+      const keep=ctx.createOscillator(),gain=ctx.createGain();
+      gain.gain.setValueAtTime(0.000001,ctx.currentTime);
+      keep.connect(gain);gain.connect(ctx.destination);keep.start();
+      intervalSiren.keepAlive=keep;
+      intervalSiren.noiseGain=intervalSiren.noiseGain||null;
+    }catch(e){}
+  }
+  startIntervalAlarmWorker();
+}
 function checkTimerIntervalAlert(){if(!timer.intervalEnabled)return;const started=Number(timer.alarmStartedAt)||0;if(!started){startIntervalAlarm();return}const every=Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60;const elapsed=Math.max(0,Math.floor((Date.now()-started)/1000));const mark=Math.floor(elapsed/every);if(mark>0&&mark>(Number(timer.alarmLastMark)||0)){timer.alarmLastMark=mark;playIntervalAlert();toast("🔊 Sonorizador: "+Math.round(elapsed/60)+" min.");saveTimer()}}
 function playPoliceAlarm(){
   const ctx=ensureTimerAudio();if(!ctx)return;
@@ -728,6 +765,16 @@ function updateIntervalIndicator(){
   next.textContent=mm+":"+ss;
   bar.style.width=Math.min(100,Math.max(0,((elapsed%every)/every)*100))+"%";
 }
+document.addEventListener("visibilitychange",()=>{
+  if(timerAudioCtx){
+    try{if(timerAudioCtx.state==="suspended")timerAudioCtx.resume()}catch(e){}
+  }
+  if(timer.intervalEnabled)checkTimerIntervalAlert();
+});
+window.addEventListener("pageshow",()=>{
+  if(timerAudioCtx){try{if(timerAudioCtx.state==="suspended")timerAudioCtx.resume()}catch(e){}}
+  if(timer.intervalEnabled)checkTimerIntervalAlert();
+});
 function updateTimerClock(){
   const cl=document.querySelector("#study-timer .clock");
   if(timer.running&&!timer.paused){
