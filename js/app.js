@@ -643,8 +643,22 @@ if(intervalMinutes)intervalMinutes.onchange=e=>{timer.intervalMinutes=Math.min(1
 el.querySelectorAll("[data-timer]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();timerAction(b.dataset.timer)});
 
 }
-function updateTimerClock(){const cl=document.querySelector("#study-timer .clock");if(timer.running&&!timer.paused){const seconds=timerSeconds();if(cl)cl.textContent=secTime(seconds);if(timer.mode==="countdown"&&seconds<=0)completeCountdown()}checkTimerIntervalAlert()}
-function startTimerClockLoop(){if(timerTick)return;timerTick=setInterval(updateTimerClock,200)}
+function updateTimerClock(){
+  const cl=document.querySelector("#study-timer .clock");
+  if(timer.running&&!timer.paused){
+    const seconds=timerSeconds();
+    if(cl)cl.textContent=secTime(seconds);
+    if(timer.mode==="countdown"&&seconds<=0)completeCountdown();
+  }else if(cl){
+    cl.textContent=secTime(timerSeconds());
+  }
+  checkTimerIntervalAlert();
+  timerTick=(window.requestAnimationFrame||((fn)=>window.setTimeout(fn,100)))(updateTimerClock);
+}
+function startTimerClockLoop(){
+  if(timerTick!==null)return;
+  timerTick=(window.requestAnimationFrame||((fn)=>window.setTimeout(fn,100)))(updateTimerClock);
+}
 function timerAction(a){
 if(a==="min"){timer.minimized=!timer.minimized;saveTimer();renderTimer();return}
 if(a==="close"){timer.minimized=true;saveTimer();renderTimer();return}
