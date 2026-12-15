@@ -669,7 +669,8 @@ if(a==="start")startTimer();if(a==="pause")pauseTimer();if(a==="resume")resumeTi
 }
 function startTimer(){
 timer.subject=timer.subject||D.subjects[0]?.id||"";
-ensureTimerAudio();\nif(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60))}else{timer.elapsed=timer.elapsed||0}
+ensureTimerAudio();
+if(timer.mode==="countdown"){const minutes=Math.min(1440,Math.max(1,Math.round(Number(timer.countdownMinutes)||25)));if(!timer.remaining||timer.remaining<=0){timer.remaining=minutes*60;timer.duration=minutes*60}timer.countdownMinutes=Math.max(1,Math.round((timer.duration||minutes*60)/60))}else{timer.elapsed=timer.elapsed||0}
 timer.running=true;timer.paused=false;timer.startedAt=Date.now();timer.minimized=false;
 if(timer.mode==="stopwatch"&&timer.intervalEnabled)timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));
 saveTimer();renderTimer();toast(timer.mode==="countdown"?"Temporizador iniciado.":(timer.intervalEnabled?"Cronômetro iniciado com alerta de intervalo.":"Cronômetro iniciado."))
