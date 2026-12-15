@@ -55,7 +55,7 @@ function saveTimer(cloud=true){const x={...timer,syncAt:Date.now()};delete x.int
 function adoptRemoteTimer(remoteTimer){if(!remoteTimer||typeof remoteTimer!=="object")return false;const remoteAt=Number(remoteTimer.syncAt)||0,localAt=Number(timer.syncAt)||0;if(remoteAt<=localAt)return false;timer={...timer,...remoteTimer};localStorage.setItem(TKEY,JSON.stringify(timer));return true}
 let timerCloudPoll=null;
 async function pollRemoteTimer(){try{if(!window.PRFCLOUD?.refreshState)return;const snap=await window.PRFCLOUD.refreshState();const state=snap?.state||snap;if(state?.timer&&adoptRemoteTimer(state.timer)){renderTimer()}}catch(e){console.warn("JUCA MENTOR: não foi possível atualizar o cronômetro entre dispositivos.",e)}}
-function startTimerCloudSync(){if(timerCloudPoll)return;timerCloudPoll=setInterval(()=>{if(timer.running&&!timer.paused){saveTimer()}else{pollRemoteTimer()}},3000);}
+function startTimerCloudSync(){if(timerCloudPoll)return;timerCloudPoll=setInterval(()=>{pollRemoteTimer()},3000);}
 function timerSeconds(){const started=Number(timer.startedAt)||0;const elapsed=Math.max(0,Number(timer.elapsed)||0);const active=!!timer.running&&!timer.paused&&started>0;const delta=active?Math.max(0,Math.floor((Date.now()-started)/1000)):0;if(timer.mode==="countdown"){const base=Math.max(0,Number(timer.remaining)||0);return active?Math.max(0,base-delta):base}return elapsed+delta}
 function timerStudySeconds(){if(timer.mode==="countdown"){const total=Math.max(0,Number(timer.duration)||Math.round((Number(timer.countdownMinutes)||0)*60));return Math.max(0,total-timerSeconds())}return Math.max(0,timerSeconds())}
 function total(fn=()=>true){return db.records.reduce((a,r)=>a+(fn(r)?Number(r.seconds||0):0),0)}
