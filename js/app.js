@@ -646,9 +646,9 @@ const mins=$("#timer-minutes",el);
 if(mins)mins.onchange=e=>{if(timer.running)return;timer.countdownMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.remaining=timer.countdownMinutes*60;timer.duration=timer.countdownMinutes*60;saveTimer();renderTimer()};
 const intervalEnabled=$("#timer-interval-enabled",el),intervalMinutes=$("#timer-interval-minutes",el);
 if(intervalEnabled)intervalEnabled.onchange=e=>{timer.intervalEnabled=!!e.target.checked;if(timer.intervalEnabled){timer.intervalLastMark=Math.floor(timerSeconds()/(Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60));ensureTimerAudio()}saveTimer();renderTimer()};
-if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};$("[data-interval-preset]",el).forEach(b=>b.onclick=e=>{if(timer.running)return;timer.intervalMinutes=Number(b.dataset.intervalPreset)||25;timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()});
+if(intervalMinutes)intervalMinutes.onchange=e=>{if(timer.running)return;timer.intervalMinutes=Math.min(1440,Math.max(1,Math.round(Number(e.target.value)||25)));timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()};el.querySelectorAll("[data-interval-preset]").forEach(b=>b.onclick=e=>{if(timer.running)return;timer.intervalMinutes=Number(b.dataset.intervalPreset)||25;timer.intervalLastMark=Math.floor(timerSeconds()/(timer.intervalMinutes*60));saveTimer();renderTimer()});
 // Liga os controles diretamente no DOM atual. Isso evita depender da delegação global e garante que Iniciar/Pausar/Continuar/Zerar/Finalizar respondam mesmo após re-renderizações.
-$("[data-timer]",el).forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();timerAction(b.dataset.timer)});
+el.querySelectorAll("[data-timer]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();timerAction(b.dataset.timer)});
 if(!timerTick){
   timerTick=setInterval(()=>{
     if(!timer.running||timer.paused)return;
