@@ -621,7 +621,7 @@ function stopIntervalSiren(){
   const x=intervalSiren;
   try{if(x.timer)clearInterval(x.timer)}catch(e){}
   try{if(x.phaseTimer)clearTimeout(x.phaseTimer)}catch(e){}
-  [x.osc1,x.osc2,x.noise].forEach(n=>{try{n?.stop()}catch(e){}});
+  [x.osc1,x.osc2,x.noise,x.keepAlive].forEach(n=>{try{n?.stop()}catch(e){}});
   [x.master,x.noiseGain,x.keepAlive].forEach(n=>{try{n?.disconnect()}catch(e){}});
   intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,keepAlive:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"};
 }
@@ -655,13 +655,14 @@ function playIntervalAlert(){
   if(intervalSiren.osc1)return;
   const ctx=ensureTimerAudio();if(!ctx)return;
   const start=ctx.currentTime;
+  const keepAlive=intervalSiren.keepAlive||null;
   const master=ctx.createGain();
   const osc1=ctx.createOscillator(),osc2=ctx.createOscillator();
   const noise=ctx.createBufferSource(),noiseGain=ctx.createGain();
   const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1);
   noise.buffer=buffer;noise.loop=true;
-  intervalSiren={master,osc1,osc2,noise,noiseGain,timer:null,phaseTimer:null,startedAt:Date.now(),phase:"normal"};
+  intervalSiren={master,osc1,osc2,noise,noiseGain,keepAlive,timer:null,phaseTimer:null,startedAt:Date.now(),phase:"normal"};
   master.gain.setValueAtTime(0.30,start);
   master.connect(ctx.destination);
   osc1.type="sawtooth";osc2.type="square";
