@@ -50,8 +50,12 @@ function saveDB(){
     console.warn("JUCA MENTOR: sincronização em nuvem falhou; registro mantido localmente.",e);
   }
 }
-function loadTimer(){try{const x=JSON.parse(localStorage.getItem(TKEY))||{};return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0,alarmStartedAt:0,alarmLastMark:0,...x}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0,alarmStartedAt:0,alarmLastMark:0}}}
-function saveTimer(){const x={...timer};delete x.interval;localStorage.setItem(TKEY,JSON.stringify(x))}
+function loadTimer(){try{const x=JSON.parse(localStorage.getItem(TKEY))||{};return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0,alarmStartedAt:0,alarmLastMark:0,syncAt:0,...x}}catch(e){return{running:false,paused:false,subject:D.subjects[0]?.id||"",startedAt:0,elapsed:0,mode:"stopwatch",countdownMinutes:25,remaining:0,duration:0,minimized:false,intervalEnabled:false,intervalMinutes:25,intervalLastMark:0,alarmStartedAt:0,alarmLastMark:0,syncAt:0}}}
+function saveTimer(cloud=true){const x={...timer,syncAt:Date.now()};delete x.interval;timer=x;localStorage.setItem(TKEY,JSON.stringify(x));db.timer=x;if(cloud){try{window.PRFCLOUD?.scheduleSave?.(db)}catch(e){console.warn("JUCA MENTOR: sincronização do cronômetro falhou.",e)}}}
+function adoptRemoteTimer(remoteTimer){if(!remoteTimer||typeof remoteTimer!=="object")return false;const remoteAt=Number(remoteTimer.syncAt)||0,localAt=Number(timer.syncAt)||0;if(remoteAt<=localAt)return false;timer={...timer,...remoteTimer};localStorage.setItem(TKEY,JSON.stringify(timer));return true}
+let timerCloudPoll=null;
+async function pollRemoteTimer(){try{if(!window.PRFCLOUD?.refreshState)return;const snap=await window.PRFCLOUD.refreshState();const state=snap?.state||snap;if(state?.timer&&adoptRemoteTimer(state.timer)){renderTimer()}}catch(e){console.warn("JUCA MENTOR: não foi possível atualizar o cronômetro entre dispositivos.",e)}}
+function startTimerCloudSync(){if(timerCloudPoll)return;timerCloudPoll=setInterval(()=>{if(timer.running&&!timer.paused){saveTimer()}else{pollRemoteTimer()}},3000);}
 function timerSeconds(){const started=Number(timer.startedAt)||0;const elapsed=Math.max(0,Number(timer.elapsed)||0);const active=!!timer.running&&!timer.paused&&started>0;const delta=active?Math.max(0,Math.floor((Date.now()-started)/1000)):0;if(timer.mode==="countdown"){const base=Math.max(0,Number(timer.remaining)||0);return active?Math.max(0,base-delta):base}return elapsed+delta}
 function timerStudySeconds(){if(timer.mode==="countdown"){const total=Math.max(0,Number(timer.duration)||Math.round((Number(timer.countdownMinutes)||0)*60));return Math.max(0,total-timerSeconds())}return Math.max(0,timerSeconds())}
 function total(fn=()=>true){return db.records.reduce((a,r)=>a+(fn(r)?Number(r.seconds||0):0),0)}
@@ -772,6 +776,7 @@ document.addEventListener("click",e=>{
 });
 
 startTimerClockLoop();
+startTimerCloudSync();
 if(timer.intervalEnabled&&!timer.alarmStartedAt)startIntervalAlarm();
 async function bootCloudApp(){
   try{
@@ -785,8 +790,10 @@ async function bootCloudApp(){
     const hasLocal=Array.isArray(db.records)&&db.records.length||Array.isArray(db.flashcards)&&db.flashcards.length||Object.keys(db.topics||{}).length>0||db.settings.examDate;
     if(remote&&remote.settings&&Array.isArray(remote.records)){
       db=remote;
+      if(remote.timer){timer={...timer,...remote.timer};localStorage.setItem(TKEY,JSON.stringify(timer))}
       localStorage.setItem(KEY,JSON.stringify(db));
     }else if(hasLocal){
+      db.timer=timer;
       await window.PRFCLOUD.saveState(db);
     }
   }catch(e){console.error("PRF JUCA cloud bootstrap",e)}
