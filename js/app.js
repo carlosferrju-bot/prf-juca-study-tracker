@@ -599,8 +599,8 @@ function stopIntervalSiren(){
 }
 function stopTimerAudio(){stopIntervalSiren();try{if(timerAudioCtx)timerAudioCtx.close()}catch(e){}timerAudioCtx=null}
 function playIntervalAlert(){
+  if(intervalSiren.osc)return;
   const ctx=ensureTimerAudio();if(!ctx)return;
-  stopIntervalSiren();
   const start=ctx.currentTime,master=ctx.createGain(),osc=ctx.createOscillator();
   intervalSiren={master,osc,timer:null,startedAt:Date.now()};
   // Sirene de viatura: primeiros 50s em volume normal, sirene alternada lenta.
@@ -645,7 +645,7 @@ function playIntervalAlert(){
     intervalSiren.timer=setInterval(update,320);
   },50000);
 }
-function resetIntervalAlarm(){timer.alarmStartedAt=0;timer.alarmLastMark=0}
+function resetIntervalAlarm(){timer.alarmStartedAt=0;timer.alarmLastMark=0;stopIntervalSiren()}
 function startIntervalAlarm(){if(!timer.intervalEnabled){resetIntervalAlarm();return}timer.alarmStartedAt=Date.now();timer.alarmLastMark=0;ensureTimerAudio()}
 function checkTimerIntervalAlert(){if(!timer.intervalEnabled)return;const started=Number(timer.alarmStartedAt)||0;if(!started){startIntervalAlarm();return}const every=Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60;const elapsed=Math.max(0,Math.floor((Date.now()-started)/1000));const mark=Math.floor(elapsed/every);if(mark>0&&mark>(Number(timer.alarmLastMark)||0)){timer.alarmLastMark=mark;playIntervalAlert();toast("🔊 Sonorizador: "+Math.round(elapsed/60)+" min.");saveTimer()}}
 function playPoliceAlarm(){
