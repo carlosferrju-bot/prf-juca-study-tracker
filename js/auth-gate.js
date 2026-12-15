@@ -344,7 +344,7 @@ function showBlockedState(profile){
 window.addEventListener("pagehide",()=>{try{const raw=localStorage.getItem("prfJucaStudyV5");if(raw)localStorage.setItem("prfJucaStudyV5:pendingCloud",raw)}catch(e){}});
 window.PRFCLOUD={
   client:null,profile:null,remoteState:null,
-  async loadState(){return window.PRFCLOUD.remoteState},
+  async loadState(){return window.PRFCLOUD.remoteState},async refreshState(){const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");return getStudyState(uid)},
   async saveState(state){return saveStudyState(state)},
   scheduleSave(state){queueCloudSave(state)},
   async listProfiles(){const r=await client.from("profiles").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;return r.data||[]},
