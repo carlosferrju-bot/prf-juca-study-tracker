@@ -588,65 +588,70 @@ function config(c){
 c.innerHTML='<div class="page-head"><div><span class="eyebrow">CONFIGURAÇÕES</span><h1>Metas e prova</h1><p>Defina os parâmetros que orientam o plano e a contagem regressiva.</p></div></div><div class="settings"><section class="panel"><div class="panel-head"><div><span class="section-kicker">OBJETIVO</span><h2>Minha preparação</h2></div></div><div class="setting-row"><div><b>Data da prova</b><span>Atualiza automaticamente os dias restantes.</span></div><input id="set-exam" type="date" value="'+esc(db.settings.examDate)+'"></div><div class="setting-row"><div><b>Meta diária</b><span>Minutos líquidos por dia.</span></div><input id="set-day" type="number" min="0" value="'+db.settings.dailyGoal+'"></div><div class="setting-row"><div><b>Meta semanal</b><span>Usada para distribuir o plano por peso.</span></div><input id="set-week" type="number" min="0" value="'+db.settings.weeklyGoal+'"></div><div class="setting-row"><div><b>Meta mensal</b><span>Referência para o dashboard.</span></div><input id="set-month" type="number" min="0" value="'+db.settings.monthlyGoal+'"></div><div class="form-actions"><button class="btn btn-primary" data-action="save-settings">Salvar configurações</button></div></section><section class="panel"><div class="panel-head"><div><span class="section-kicker">REFERÊNCIA</span><h2>Concurso</h2></div></div><div class="setting-row"><div><b>Edital</b><span>'+esc(D.edital)+'</span></div><strong>Cebraspe</strong></div><div class="setting-row"><div><b>Prova objetiva</b><span>'+D.prova.itens+' itens · '+D.prova.duracao+'</span></div><strong>C/E</strong></div><div class="setting-row"><div><b>Blocos</b><span>55 + 30 + 35 itens</span></div><strong>120</strong></div><div class="notice">O edital oficial é a fonte de referência. O PRF JUCA organiza sua rotina; não substitui publicações oficiais.</div></section></div>';
 const b=c.querySelector('[data-action="save-settings"]');b.onclick=()=>{db.settings.examDate=$("#set-exam").value;db.settings.dailyGoal=Math.max(0,Number($("#set-day").value)||0);db.settings.weeklyGoal=Math.max(0,Number($("#set-week").value)||0);db.settings.monthlyGoal=Math.max(0,Number($("#set-month").value)||0);saveDB();toast("Configurações salvas.");render()}
 }
-let timerAudioCtx=null,intervalSiren={master:null,osc:null,timer:null,startedAt:0};
+let timerAudioCtx=null,intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"};
 function ensureTimerAudio(){try{if(!timerAudioCtx)timerAudioCtx=new(window.AudioContext||window.webkitAudioContext)();if(timerAudioCtx.state==="suspended")timerAudioCtx.resume();return timerAudioCtx}catch(e){console.warn("JUCA MENTOR: áudio do temporizador indisponível",e);return null}}
 function stopIntervalSiren(){
-  try{if(intervalSiren.timer)clearInterval(intervalSiren.timer)}catch(e){}
-  intervalSiren.timer=null;
-  try{if(intervalSiren.osc)intervalSiren.osc.stop()}catch(e){}
-  try{if(intervalSiren.master)intervalSiren.master.disconnect()}catch(e){}
-  intervalSiren={master:null,osc:null,timer:null,startedAt:0};
+  const x=intervalSiren;
+  try{if(x.timer)clearInterval(x.timer)}catch(e){}
+  try{if(x.phaseTimer)clearTimeout(x.phaseTimer)}catch(e){}
+  [x.osc1,x.osc2,x.noise].forEach(n=>{try{n?.stop()}catch(e){}});
+  [x.master,x.noiseGain].forEach(n=>{try{n?.disconnect()}catch(e){}});
+  intervalSiren={master:null,osc1:null,osc2:null,noise:null,noiseGain:null,timer:null,phaseTimer:null,startedAt:0,phase:"normal"};
 }
 function stopTimerAudio(){stopIntervalSiren();try{if(timerAudioCtx)timerAudioCtx.close()}catch(e){}timerAudioCtx=null}
+function setSirenSweep(speed){
+  const x=intervalSiren,ctx=timerAudioCtx;if(!x.osc1||!x.osc2||!ctx)return;
+  const now=ctx.currentTime;
+  const high=speed==="normal"?1120:1280;
+  const low=speed==="normal"?560:680;
+  const dur=speed==="normal"?0.72:0.24;
+  const mid=speed==="normal"?0.36:0.12;
+  [x.osc1,x.osc2].forEach((osc,i)=>{
+    const offset=i?80:0;
+    osc.frequency.cancelScheduledValues(now);
+    osc.frequency.setValueAtTime(i?low+offset:high+offset,now);
+    osc.frequency.linearRampToValueAtTime(i?high+offset:low+offset,now+mid);
+    osc.frequency.linearRampToValueAtTime(i?low+offset:high+offset,now+dur);
+  });
+}
+function startDisplacementPhase(){
+  const x=intervalSiren,ctx=timerAudioCtx;if(!x.osc1||!ctx)return;
+  x.phase="deslocamento";
+  const now=ctx.currentTime;
+  x.master.gain.cancelScheduledValues(now);
+  x.master.gain.setValueAtTime(0.15,now);
+  try{if(x.timer)clearInterval(x.timer)}catch(e){}
+  setSirenSweep("deslocamento");
+  x.timer=setInterval(()=>setSirenSweep("deslocamento"),240);
+}
 function playIntervalAlert(){
-  if(intervalSiren.osc)return;
+  if(intervalSiren.osc1)return;
   const ctx=ensureTimerAudio();if(!ctx)return;
-  const start=ctx.currentTime,master=ctx.createGain(),osc=ctx.createOscillator();
-  intervalSiren={master,osc,timer:null,startedAt:Date.now()};
-  // Sirene de viatura: primeiros 50s em volume normal, sirene alternada lenta.
+  const start=ctx.currentTime;
+  const master=ctx.createGain();
+  const osc1=ctx.createOscillator(),osc2=ctx.createOscillator();
+  const noise=ctx.createBufferSource(),noiseGain=ctx.createGain();
+  const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1);
+  noise.buffer=buffer;noise.loop=true;
+  intervalSiren={master,osc1,osc2,noise,noiseGain,timer:null,phaseTimer:null,startedAt:Date.now(),phase:"normal"};
   master.gain.setValueAtTime(0.30,start);
   master.connect(ctx.destination);
-  osc.type="sawtooth";
-  osc.connect(master);
-  osc.frequency.setValueAtTime(620,start);
-  osc.start(start);
-  let fast=false,step=0;
-  const update=()=>{
-    const elapsed=(Date.now()-intervalSiren.startedAt)/1000;
-    if(elapsed>=50&&!fast){
-      fast=true;
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(0.15,ctx.currentTime); // reduz 50% após 50s
-    }
-    if(!fast){
-      // padrão normal: subida/descida lenta de sirene.
-      const phase=step%2, now=ctx.currentTime;
-      osc.frequency.cancelScheduledValues(now);
-      osc.frequency.setValueAtTime(phase?1080:620,now);
-      osc.frequency.linearRampToValueAtTime(phase?620:1080,now+0.48);
-    }else{
-      // deslocamento: alternância rápida e contínua.
-      const now=ctx.currentTime, high=step%2;
-      osc.frequency.cancelScheduledValues(now);
-      osc.frequency.setValueAtTime(high?1220:700,now);
-      osc.frequency.linearRampToValueAtTime(high?700:1220,now+0.16);
-    }
-    step++;
-  };
-  update();
-  intervalSiren.timer=setInterval(update,fast?320:1000);
-  // troca definitiva para o padrão de deslocamento aos 50s e mantém até o sinalizador ser desligado.
-  setTimeout(()=>{
-    if(intervalSiren.osc!==osc)return;
-    fast=true;
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(0.15,ctx.currentTime);
-    try{clearInterval(intervalSiren.timer)}catch(e){}
-    intervalSiren.timer=setInterval(update,320);
+  osc1.type="sawtooth";osc2.type="square";
+  osc1.connect(master);osc2.connect(master);
+  osc2.detune.value=7;
+  noiseGain.gain.setValueAtTime(0.012,start);
+  noise.connect(noiseGain);noiseGain.connect(master);
+  osc1.start(start);osc2.start(start);noise.start(start);
+  setSirenSweep("normal");
+  intervalSiren.timer=setInterval(()=>setSirenSweep("normal"),720);
+  intervalSiren.phaseTimer=setTimeout(()=>{
+    if(intervalSiren.osc1!==osc1)return;
+    startDisplacementPhase();
   },50000);
 }
 function resetIntervalAlarm(){timer.alarmStartedAt=0;timer.alarmLastMark=0;stopIntervalSiren()}
-function startIntervalAlarm(){if(!timer.intervalEnabled){resetIntervalAlarm();return}timer.alarmStartedAt=Date.now();timer.alarmLastMark=0;ensureTimerAudio()}
+function startIntervalAlarm(){if(!timer.intervalEnabled){resetIntervalAlarm();return}timer.alarmStartedAt=Date.now();timer.alarmLastMark=0;stopIntervalSiren();ensureTimerAudio()}
 function checkTimerIntervalAlert(){if(!timer.intervalEnabled)return;const started=Number(timer.alarmStartedAt)||0;if(!started){startIntervalAlarm();return}const every=Math.max(1,Math.round(Number(timer.intervalMinutes)||25))*60;const elapsed=Math.max(0,Math.floor((Date.now()-started)/1000));const mark=Math.floor(elapsed/every);if(mark>0&&mark>(Number(timer.alarmLastMark)||0)){timer.alarmLastMark=mark;playIntervalAlert();toast("🔊 Sonorizador: "+Math.round(elapsed/60)+" min.");saveTimer()}}
 function playPoliceAlarm(){
   const ctx=ensureTimerAudio();if(!ctx)return;
