@@ -272,6 +272,7 @@ async function submitAuth(e){
       const signup=await client.auth.signUp.email({email,password,name});
       const createdUser=signup?.data?.user||signup?.user||null;
       if(!createdUser)throw new Error("A conta não foi criada. Tente novamente.");
+      await ensureProfile(createdUser);
       await hydrateSession();
       return;
     }else{
