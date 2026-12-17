@@ -283,6 +283,25 @@ async function submitAuth(e){
     window.PRFCLOUD_READY=true;
   }catch(err){
     const msg=err?.message||"Não foi possível concluir o acesso.";
+    const normalized=String(msg).toLowerCase();
+    const alreadyExists=screenMode==="signup"&&(
+      normalized.includes("user already exists")||
+      normalized.includes("already exists")||
+      normalized.includes("usuário já existe")||
+      normalized.includes("usuario ja existe")||
+      normalized.includes("email already")||
+      normalized.includes("e-mail já")
+    );
+    if(alreadyExists){
+      try{
+        await client.auth.signIn.email({email,password});
+        await hydrateSession();
+        return;
+      }catch(loginErr){
+        setMessage(root,"Este e-mail já possui uma conta. Se você já havia solicitado acesso, toque em “Já tenho acesso” para entrar. Se não souber a senha, use a recuperação de senha.","error");
+        return;
+      }
+    }
     setMessage(root,msg,"error");
   }finally{busy=false}
 }
