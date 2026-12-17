@@ -269,7 +269,11 @@ async function submitAuth(e){
       const name=root.querySelector("#auth-name").value.trim();const password2=root.querySelector("#auth-password2").value;
       if(password.length<8)throw new Error("Use uma senha com pelo menos 8 caracteres.");
       if(password!==password2)throw new Error("As senhas não conferem.");
-      await client.auth.signUp.email({email,password,name});
+      const signup=await client.auth.signUp.email({email,password,name});
+      const createdUser=signup?.data?.user||signup?.user||null;
+      if(!createdUser)throw new Error("A conta não foi criada. Tente novamente.");
+      await hydrateSession();
+      return;
     }else{
       await client.auth.signIn.email({email,password});
       await hydrateSession();
