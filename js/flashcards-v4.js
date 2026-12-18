@@ -207,27 +207,44 @@ function edit(old,onSave,onDelete){
      const cmd=b.dataset.c,v=b.dataset.v||null;
      const sel=window.getSelection();
      const savedRange=sel?.rangeCount?sel.getRangeAt(0).cloneRange():null;
+     const rangeElement=r=>{
+       if(!r)return null;
+       const n=r.startContainer;
+       return n?.nodeType===3?n.parentElement:n;
+     };
+     const savedElement=rangeElement(savedRange);
+     const savedLine=savedElement?.closest?.(".j5-cite-line")||null;
      focusArea(active);
      if(savedRange){try{sel.removeAllRanges();sel.addRange(savedRange)}catch{}}
      if(cmd==="removeFormat"){
-       const line=currentCitationLine();
+       const line=savedLine||currentCitationLine();
        if(line){
-         const normal=splitCitationLine(line);
-         if(normal){
-           const rr=document.createRange();
-           rr.selectNodeContents(normal);
-           sel?.removeAllRanges();
-           sel?.addRange(rr);
-           document.execCommand("removeFormat",false,null);
-           placeCaretEnd(normal);
-         }
+         const quote=line.closest("blockquote");
+         const normal=document.createElement("div");
+         normal.className="j5-normal-line";
+         const walker=document.createTreeWalker(line,NodeFilter.SHOW_TEXT);
+         const texts=[];
+         let tn;
+         while((tn=walker.nextNode()))texts.push(tn.nodeValue);
+         const plain=texts.join("");
+         normal.textContent=plain;
+         line.replaceWith(normal);
+         if(quote&&!quote.children.length)quote.remove();
+         placeCaretEnd(normal);
        }else{
          document.execCommand("removeFormat",false,null);
          document.execCommand("formatBlock",false,"p");
        }
      }else if(cmd==="formatBlock" && v==="blockquote"){
-       if(currentCitationLine()){
-         deactivateCitationLine();
+       const line=savedLine||currentCitationLine();
+       if(line){
+         const quote=line.closest("blockquote");
+         const normal=document.createElement("div");
+         normal.className="j5-normal-line";
+         while(line.firstChild)normal.appendChild(line.firstChild);
+         line.replaceWith(normal);
+         if(quote&&!quote.children.length)quote.remove();
+         placeCaretEnd(normal);
        }else{
          activateCitationLine();
        }
@@ -235,6 +252,7 @@ function edit(old,onSave,onDelete){
      }else{
        document.execCommand(cmd,false,v);
      }
+     active?.focus();
      preview();
    };
  });
