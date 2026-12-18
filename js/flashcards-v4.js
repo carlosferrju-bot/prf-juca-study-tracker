@@ -167,16 +167,37 @@ function edit(old,onSave,onDelete){
  m.querySelectorAll(".j5-structured-area").forEach(a=>{
    a.addEventListener("focus",()=>active=a);
    a.addEventListener("keydown",e=>{
-     if(e.key!=="Enter" || e.shiftKey)return;
-     let line=currentCitationLine();
-     if(!line){
-       const el=selectionElement();
-       const quote=el?.closest?.("blockquote");
-       if(quote){
-         ensureCitationLines(quote);
-         line=currentCitationLine();
+     const el=selectionElement();
+     const line=el?.closest?.(".j5-cite-line")||null;
+     const normal=el?.closest?.(".j5-normal-line")||null;
+     if(e.key==="Backspace" && !e.shiftKey && normal){
+       const sel=window.getSelection();
+       if(sel?.rangeCount && sel.isCollapsed){
+         const r=sel.getRangeAt(0);
+         const atStart=r.startContainer.nodeType===3
+           ? r.startOffset===0
+           : r.startOffset===0;
+         if(atStart){
+           const prev=normal.previousElementSibling;
+           const quote=prev?.tagName==="BLOCKQUOTE"?prev:null;
+           if(quote){
+             ensureCitationLines(quote);
+             const target=quote.lastElementChild;
+             if(target?.classList.contains("j5-cite-line")){
+               e.preventDefault();
+               const frag=document.createDocumentFragment();
+               while(normal.firstChild)frag.appendChild(normal.firstChild);
+               target.appendChild(frag);
+               normal.remove();
+               placeCaretEnd(target);
+               preview();
+               return;
+             }
+           }
+         }
        }
      }
+     if(e.key!=="Enter" || e.shiftKey)return;
      if(!line)return;
      e.preventDefault();
      const sel=window.getSelection();
@@ -222,12 +243,16 @@ function edit(old,onSave,onDelete){
          const quote=line.closest("blockquote");
          const normal=document.createElement("div");
          normal.className="j5-normal-line";
-         const walker=document.createTreeWalker(line,NodeFilter.SHOW_TEXT);
-         const texts=[];
-         let tn;
-         while((tn=walker.nextNode()))texts.push(tn.nodeValue);
-         const plain=texts.join("");
-         normal.textContent=plain;
+         while(line.firstChild)normal.appendChild(line.firstChild);
+         normal.querySelectorAll("span,b,strong,i,em,u,s,del,font").forEach(n=>{
+           while(n.firstChild)n.parentNode.insertBefore(n.firstChild,n);
+           n.remove();
+         });
+         normal.querySelectorAll("h2,h3,p,blockquote").forEach(n=>{
+           const wrap=document.createDocumentFragment();
+           while(n.firstChild)wrap.appendChild(n.firstChild);
+           n.replaceWith(wrap);
+         });
          line.replaceWith(normal);
          if(quote&&!quote.children.length)quote.remove();
          placeCaretEnd(normal);
