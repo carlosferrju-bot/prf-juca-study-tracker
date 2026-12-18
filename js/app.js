@@ -327,23 +327,152 @@ shell.style.setProperty("--fs-scale",flashFontScale);shell.innerHTML="<header cl
 shell.querySelector("[data-fs-exit]").onclick=e=>{e.preventDefault();e.stopPropagation();closeFlashFullscreen()};shell.querySelector("[data-fs-font-minus]").onclick=e=>{e.preventDefault();e.stopPropagation();flashFontScale=Math.max(.65,Math.round((flashFontScale-.1)*10)/10);renderFlashFullscreen()};shell.querySelector("[data-fs-font-plus]").onclick=e=>{e.preventDefault();e.stopPropagation();flashFontScale=Math.min(1.7,Math.round((flashFontScale+.1)*10)/10);renderFlashFullscreen()};shell.querySelector("[data-fs-flip]").onclick=e=>{if(e.target.closest(".flash-fs-content"))return;flashFlipped=!flashFlipped;renderFlashFullscreen()};shell.querySelector("[data-fs-prev]").onclick=()=>{flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;renderFlashFullscreen()};shell.querySelector("[data-fs-next]").onclick=()=>{flashIndex=(flashIndex+1)%cards.length;flashFlipped=false;renderFlashFullscreen()};shell.querySelector("[data-fs-known]").onclick=()=>{markFlash("known");renderFlashFullscreen()};shell.querySelector("[data-fs-review]").onclick=()=>{markFlash("review");renderFlashFullscreen()};
 }
 if(!window.__jucaFlashKeys){window.__jucaFlashKeys=true;document.addEventListener("keydown",e=>{if(!document.querySelector(".flash-fullscreen"))return;if(e.key==="Escape"){closeFlashFullscreen();return}if(e.target.matches("input,textarea,select"))return;if(e.code==="Space"){e.preventDefault();flashFlipped=!flashFlipped;renderFlashFullscreen()}else if(e.key==="ArrowLeft"){flashIndex=Math.max(0,flashIndex-1);flashFlipped=false;renderFlashFullscreen()}else if(e.key==="ArrowRight"){const n=(flashFilter==="all"?db.flashcards:db.flashcards.filter(x=>(x.deck||"Geral")===flashFilter)).length;flashIndex=n?((flashIndex+1)%n):0;flashFlipped=false;renderFlashFullscreen()}else if(e.key.toLowerCase()==="r"){markFlash("review");renderFlashFullscreen()}else if(e.key.toLowerCase()==="k"){markFlash("known");renderFlashFullscreen()}});document.addEventListener("fullscreenchange",()=>{const el=document.querySelector(".flash-fullscreen");if(el&&document.fullscreenElement!==el){el.remove();flashFlipped=false}})}
-function flashcards(c){
-const cards=db.flashcards||[],decks=[...new Set(cards.map(x=>x.deck||"Geral"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
-if(flashIndex>=cards.length)flashIndex=Math.max(0,cards.length-1);
-const filtered=flashFilter==="all"?cards:cards.filter(x=>(x.deck||"Geral")===flashFilter);
-if(flashIndex>=filtered.length)flashIndex=Math.max(0,filtered.length-1);
-const active=filtered[flashIndex];
-const known=cards.filter(x=>x.status==="known").length,review=cards.filter(x=>x.status==="review").length;
-c.innerHTML='<div class="page-head"><div><span class="eyebrow">MEMORIZAÇÃO ATIVA</span><h1>Flashcards</h1><p>Crie seus próprios cards ou importe uma coleção. Estude por repetição e marque o que precisa voltar para revisão.</p></div><div class="page-actions"><button class="btn" data-action="flash-fullscreen">⛶ Tela cheia</button><button class="btn" data-action="flash-import">Importar arquivo</button><button class="btn btn-primary" data-action="flash-new">+ Novo flashcard</button><input id="flash-file" type="file" accept=".json,.csv,.txt,.tsv" hidden></div></div>'+
-'<div class="kpis"><div class="kpi"><span>Total de cards</span><b>'+cards.length+'</b></div><div class="kpi"><span>Conhecidos</span><b>'+known+'</b></div><div class="kpi"><span>Para revisar</span><b>'+review+'</b></div><div class="kpi"><span>Baralhos</span><b>'+decks.length+'</b></div></div>'+
-'<div class="flash-layout"><section class="panel flash-study"><div class="panel-head"><div><span class="section-kicker">MODO ESTUDO</span><h2>'+(active?"Card "+(flashIndex+1)+" de "+filtered.length:"Seu baralho está vazio")+'</h2></div><select id="flash-deck"><option value="all">Todos os baralhos</option>'+decks.map(d=>'<option value="'+esc(d)+'" '+(flashFilter===d?"selected":"")+'>'+esc(d)+'</option>').join("")+'</select></div>'+
-(active?'<button class="flash-card '+(flashFlipped?"flipped":"")+'" data-action="flash-flip"><span class="flash-face front"><small>FRENTE</small><div class="flash-title-block"><strong class="flash-title">'+esc(active?.title||"")+'</strong><span class="flash-subtitle">'+esc(active?.subtitle||"")+'</span></div><div class="jfc-rich-content">'+(active.front||"")+'</div><em>Clique para virar</em></span><span class="flash-face back"><small>VERSO</small><div class="jfc-rich-content">'+(active.back||"")+'</div><em>Clique para voltar</em></span></button><div class="flash-actions"><button class="btn" data-action="flash-prev">← Anterior</button><button class="btn btn-danger" data-action="flash-review">↻ Revisar</button><button class="btn btn-primary" data-action="flash-known">✓ Sei</button><button class="btn" data-action="flash-next">Próximo →</button></div><div class="flash-meta"><span>Baralho: <b>'+esc(active.deck||"Geral")+'</b></span><span>Revisões: <b>'+(active.reviews||0)+'</b></span></div>':'<div class="flash-empty"><div class="flash-empty-icon">▣</div><h3>Comece seu primeiro baralho</h3><p>Crie um flashcard ou importe um arquivo com frente e verso.</p><button class="btn btn-primary" data-action="flash-new">Criar flashcard</button></div>')+
-'</section><section class="panel flash-create flash-create-cta"><div class="panel-head"><div><span class="section-kicker">EDITOR</span><h2>Criação simplificada</h2></div></div><div class="flash-editor-cta"><div class="flash-editor-cta-icon">✦</div><h3>Editor profissional</h3><p>Campos grandes, formatação, tags, fonte, dica e nota pessoal. Edite qualquer card sem caixas de diálogo pequenas.</p><button class="btn btn-primary" data-action="flash-new">+ Criar flashcard</button><button class="btn" data-action="flash-import">Importar arquivo</button></div><div class="import-help"><b>Importação</b><span>JSON, CSV, TSV e TXT continuam disponíveis.</span><span>Cards importados também podem ser editados no mesmo editor.</span></div></section></div>'+
-'<section class="panel"><div class="panel-head"><div><span class="section-kicker">BANCO DE CARDS</span><h2>'+cards.length+' flashcard(s)</h2></div><button class="link" data-action="flash-clear">Limpar banco</button></div><div class="flash-table"><div class="flash-row flash-head"><span>Baralho</span><span>Título / frente</span><span>Subtítulo / verso</span><span>Status</span><span>Ações</span></div>'+
-(cards.length?cards.map(x=>'<div class="flash-row"><span><b>'+esc(x.deck||"Geral")+'</b></span><span><b>'+esc(x.title||"")+'</b>'+(x.title?' — ':'')+esc(x.front)+'</span><span><b>'+esc(x.subtitle||"")+'</b>'+(x.subtitle?' — ':'')+esc(x.back)+'</span><span><em class="status '+(x.status==="known"?"known":"review")+'">'+(x.status==="known"?"SEI":"REVISAR")+'</em></span><span><button class="btn btn-sm" data-flash-edit="'+x.id+'">Editar</button> <button class="btn btn-sm btn-danger" data-flash-delete="'+x.id+'">Excluir</button></span></div>').join(""):'<div class="empty">Nenhum flashcard cadastrado.</div>')+
-'</div></section>';
-bindFlashEvents(c);
+
+function flashV2Clean(v){
+  const raw=String(v??"");
+  const tpl=document.createElement("template");
+  tpl.innerHTML=raw;
+  tpl.content.querySelectorAll("script,style,iframe,object,embed,form,link,meta").forEach(n=>n.remove());
+  const allowed=new Set(["B","STRONG","I","EM","U","S","BR","P","DIV","H1","H2","H3","UL","OL","LI","MARK","SPAN"]);
+  tpl.content.querySelectorAll("*").forEach(n=>{
+    [...n.attributes].forEach(a=>{
+      const name=a.name.toLowerCase();
+      if(name==="style"){
+        const color=a.value.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i)?.[1]?.trim();
+        if(color&&/^(#[0-9a-f]{3,8}|rgb[a]?\([^)]*\))$/i.test(color))n.setAttribute("style","color:"+color);
+        else n.removeAttribute(a.name);
+      }else if(name!=="data-fsize")n.removeAttribute(a.name);
+    });
+    if(!allowed.has(n.tagName))n.replaceWith(...[...n.childNodes]);
+  });
+  return tpl.innerHTML;
 }
+function flashV2Text(v){
+  const d=document.createElement("div");d.innerHTML=flashV2Clean(v);return (d.textContent||"").replace(/\s+/g," ").trim();
+}
+function flashV2InsertPlain(editor,text){
+  const sel=window.getSelection();
+  if(!sel||!sel.rangeCount){editor.appendChild(document.createTextNode(text));return}
+  const range=sel.getRangeAt(0);range.deleteContents();
+  const frag=document.createDocumentFragment();
+  const parts=String(text||"").replace(/\r\n?/g,"\n").split("\n");
+  parts.forEach((part,i)=>{if(i)frag.appendChild(document.createElement("br"));frag.appendChild(document.createTextNode(part));});
+  range.insertNode(frag);range.collapse(false);sel.removeAllRanges();sel.addRange(range);
+}
+function flashV2Remember(editor){
+  const sel=window.getSelection();if(!sel||!sel.rangeCount)return;
+  const range=sel.getRangeAt(0);if(editor.contains(range.commonAncestorContainer)){editor.__jucaRange=range.cloneRange();editor.__jucaHasRange=true;}
+}
+function flashV2Restore(editor){
+  if(!editor.__jucaHasRange)return;
+  try{const sel=window.getSelection();sel.removeAllRanges();sel.addRange(editor.__jucaRange)}catch(e){}
+}
+function flashV2Cmd(editor,cmd,value){
+  editor.focus();flashV2Restore(editor);
+  try{document.execCommand(cmd,false,value||null)}catch(e){}
+  flashV2Remember(editor);
+}
+function flashV2Editor(id){
+  const card=id?db.flashcards.find(x=>x.id===id):null;
+  const x=card||{title:"",subtitle:"",deck:flashFilter==="all"?"Geral":flashFilter,tags:"",source:"",hint:"",note:"",front:"",back:""};
+  const root=$("#modal-root");
+  root.innerHTML='<div class="f2-editor-backdrop"><div class="f2-editor-wrap"><header class="f2-editor-head"><div><span class="f2-eyebrow">JUCA MENTOR · EDITOR</span><h2>'+esc(card?"Editar flashcard":"Novo flashcard")+'</h2><p class="f2-muted">Cole o conteúdo normalmente. A colagem é limpa para impedir fontes e tamanhos externos de deformarem o card.</p></div><button class="f2-btn icon" data-f2-close>✕</button></header>'+
+  '<div class="f2-meta">'+
+  '<div class="f2-field"><label>Título</label><input class="f2-input" id="f2-title" value="'+esc(x.title||"")+'" placeholder="Ex.: Poder constituinte originário"></div>'+
+  '<div class="f2-field"><label>Subtítulo</label><input class="f2-input" id="f2-subtitle" value="'+esc(x.subtitle||"")+'" placeholder="Ex.: Pegadinha de concurso"></div>'+
+  '<div class="f2-field"><label>Baralho</label><input class="f2-input" id="f2-deck" value="'+esc(x.deck||"Geral")+'" placeholder="Direito Constitucional"></div>'+
+  '<div class="f2-field"><label>Tags</label><input class="f2-input" id="f2-tags" value="'+esc(x.tags||"")+'" placeholder="constitucional, concurso"></div></div>'+
+  '<div class="f2-editor-grid">'+flashV2Pane("FRENTE / PERGUNTA","f2-front",x.front||"","Pergunta objetiva, sem excesso de texto.")+flashV2Pane("VERSO / RESPOSTA","f2-back",x.back||"","Resposta, fundamento e pegadinha.")+'</div>'+
+  '<div class="f2-meta"><div class="f2-field"><label>Fonte</label><input class="f2-input" id="f2-source" value="'+esc(x.source||"")+'" placeholder="Lei, artigo, página..."></div><div class="f2-field"><label>Dica</label><input class="f2-input" id="f2-hint" value="'+esc(x.hint||"")+'" placeholder="Pista sem entregar a resposta"></div><div class="f2-field"><label>Nota pessoal</label><input class="f2-input" id="f2-note" value="'+esc(x.note||"")+'" placeholder="Pegadinha, associação..."></div><div class="f2-field"><label>Colagem</label><div class="f2-muted" style="padding:12px;border:1px solid #173d55;border-radius:11px">Sempre limpa: fonte, tamanho, classe e estilos externos.</div></div></div>'+
+  '<footer class="f2-editor-footer"><button class="f2-btn danger" data-f2-close>Cancelar</button><div><button class="f2-btn primary" data-f2-save>Salvar flashcard</button></div></footer></div></div>';
+  const close=()=>{root.innerHTML="";document.body.style.removeProperty("overflow")};
+  root.querySelectorAll("[data-f2-close]").forEach(b=>b.onclick=e=>{e.preventDefault();close()});
+  root.querySelector(".f2-editor-backdrop").onclick=e=>{if(e.target===e.currentTarget)close()};
+  root.querySelectorAll(".f2-editor").forEach(ed=>{
+    ed.addEventListener("mouseup",()=>flashV2Remember(ed));
+    ed.addEventListener("keyup",()=>flashV2Remember(ed));
+    ed.addEventListener("input",()=>flashV2Remember(ed));
+    ed.addEventListener("paste",e=>{e.preventDefault();flashV2InsertPlain(ed,e.clipboardData?.getData("text/plain")||"")});
+    ed.addEventListener("keydown",e=>{
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="b"){e.preventDefault();flashV2Cmd(ed,"bold")}
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="i"){e.preventDefault();flashV2Cmd(ed,"italic")}
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="u"){e.preventDefault();flashV2Cmd(ed,"underline")}
+      if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();root.querySelector("[data-f2-save]")?.click()}
+    });
+  });
+  root.querySelectorAll("[data-f2-cmd]").forEach(b=>b.onclick=e=>{e.preventDefault();const ed=b.closest(".f2-editor-pane")?.querySelector(".f2-editor");if(ed)flashV2Cmd(ed,b.dataset.f2Cmd,b.dataset.f2Value||null)});
+  root.querySelector("[data-f2-save]").onclick=()=>{
+    const front=flashV2Clean(root.querySelector("#f2-front").innerHTML);
+    const back=flashV2Clean(root.querySelector("#f2-back").innerHTML);
+    if(!flashV2Text(front)||!flashV2Text(back)){toast("Preencha frente e verso.");return}
+    const payload={...(card||{}),id:card?.id||uid(),title:root.querySelector("#f2-title").value.trim(),subtitle:root.querySelector("#f2-subtitle").value.trim(),deck:root.querySelector("#f2-deck").value.trim()||"Geral",tags:root.querySelector("#f2-tags").value.trim(),front,back,source:root.querySelector("#f2-source").value.trim(),hint:root.querySelector("#f2-hint").value.trim(),note:root.querySelector("#f2-note").value.trim(),status:card?.status||"review",reviews:Number(card?.reviews||0),createdAt:card?.createdAt||Date.now(),updatedAt:Date.now()};
+    if(card){const i=db.flashcards.findIndex(v=>v.id===card.id);if(i>=0)db.flashcards[i]=payload}else db.flashcards.push(payload);
+    saveDB();close();toast(card?"Flashcard atualizado.":"Flashcard criado.");render();
+  };
+  document.body.style.overflow="hidden";
+}
+function flashV2Pane(label,id,value,placeholder){
+  const colors=["#00E5FF","#FF2BD6","#39FF14","#F7FF00","#FF6B00","#B026FF"];
+  return '<section class="f2-editor-pane"><div class="f2-pane-head"><div><span>'+label+'</span><b>Conteúdo</b></div></div><div class="f2-toolbar"><button type="button" data-f2-cmd="bold"><b>B</b></button><button type="button" data-f2-cmd="italic"><i>I</i></button><button type="button" data-f2-cmd="underline"><u>U</u></button><button type="button" data-f2-cmd="formatBlock" data-f2-value="h2">Título</button><button type="button" data-f2-cmd="formatBlock" data-f2-value="h3">Subtítulo</button><button type="button" data-f2-cmd="insertUnorderedList">• Lista</button>'+colors.map(col=>'<button type="button" data-f2-cmd="foreColor" data-f2-value="'+col+'" style="color:'+col+'">●</button>').join("")+'</div><div id="'+id+'" class="f2-editor" contenteditable="true" spellcheck="true" data-placeholder="'+esc(placeholder)+'">'+flashV2Clean(value)+'</div><div class="f2-help">Colagem limpa · Ctrl+B / Ctrl+I / Ctrl+U · use a barra para destacar apenas o essencial.</div></section>';
+}
+function flashV2Delete(id){
+  const card=db.flashcards.find(x=>x.id===id);if(!card)return;
+  if(!confirm("Excluir este flashcard permanentemente?"))return;
+  db.flashcards=db.flashcards.filter(x=>x.id!==id);
+  flashIndex=0;flashFlipped=false;saveDB();toast("Flashcard excluído.");render();
+}
+function flashV2Full(cards){
+  if(!cards.length){toast("Nenhum flashcard para estudar.");return}
+  const root=document.createElement("div");root.className="f2-fullscreen";let i=0,flip=false,scale=Number(localStorage.getItem("jucaFlashV2:scale")||1);root.innerHTML='<div class="f2-full-inner"></div>';document.body.appendChild(root);
+  const draw=()=>{
+    const x=cards[i];root.querySelector(".f2-full-inner").innerHTML='<div class="f2-full-top"><div><span class="f2-eyebrow">JUCA MENTOR · MODO FOCO</span><div class="f2-muted">'+(i+1)+' / '+cards.length+'</div></div><div class="f2-actions"><div class="f2-scale"><button data-f2m>A−</button><output>'+Math.round(scale*100)+'%</output><button data-f2p>A+</button></div><button class="f2-btn" data-f2x>✕ Sair</button></div></div><div class="f2-full-card" style="--f2-scale:'+scale+'"><div class="f2-full-content">'+flashV2Clean(flip?x.back:x.front)+'</div></div><div class="f2-controls"><button class="f2-btn" data-f2prev>← Anterior</button><button class="f2-btn danger" data-f2rev>↻ Revisar</button><button class="f2-btn primary" data-f2know>✓ Sei</button><button class="f2-btn" data-f2next>Próximo →</button></div>';
+    root.querySelector("[data-f2x]").onclick=()=>root.remove();
+    root.querySelector("[data-f2m]").onclick=()=>{scale=Math.max(.75,scale-.1);localStorage.setItem("jucaFlashV2:scale",scale);draw()};
+    root.querySelector("[data-f2p]").onclick=()=>{scale=Math.min(1.5,scale+.1);localStorage.setItem("jucaFlashV2:scale",scale);draw()};
+    root.querySelector("[data-f2prev]").onclick=()=>{i=(i-1+cards.length)%cards.length;flip=false;draw()};
+    root.querySelector("[data-f2next]").onclick=()=>{i=(i+1)%cards.length;flip=false;draw()};
+    root.querySelector(".f2-full-card").onclick=()=>{flip=!flip;draw()};
+    root.querySelector("[data-f2rev]").onclick=()=>{x.status="review";x.reviews=(x.reviews||0)+1;saveDB();flip=false;draw()};
+    root.querySelector("[data-f2know]").onclick=()=>{x.status="known";x.reviews=(x.reviews||0)+1;saveDB();i=(i+1)%cards.length;flip=false;draw()};
+  };
+  draw();
+}
+function flashcards(c){
+  if(!document.getElementById("f2-style")){
+    const s=document.createElement("style");s.id="f2-style";s.textContent='.f2{display:grid;gap:18px}.f2 *{box-sizing:border-box}.f2-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.f2-eyebrow{color:#18d8ff;font-size:10px;letter-spacing:.18em;font-weight:900}.f2-head h1{font-size:38px;margin:5px 0 4px}.f2-head p{margin:0;color:#8095aa}.f2-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.f2-btn{border:1px solid #20445c;background:#071827;color:#eaf7ff;border-radius:11px;padding:10px 14px;font-weight:800;cursor:pointer}.f2-btn:hover{border-color:#18d8ff;box-shadow:0 0 20px #18d8ff18}.f2-btn.primary{background:linear-gradient(135deg,#ffd329,#ffb300);color:#07111b;border-color:#ffd329}.f2-btn.danger{color:#ff8096;border-color:#713346;background:#1a0b12}.f2-btn.icon{min-width:42px;padding:10px}.f2-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.f2-kpi{padding:16px;border:1px solid #173a52;border-radius:15px;background:linear-gradient(145deg,#071a2a,#06121e)}.f2-kpi small{display:block;color:#71899e;text-transform:uppercase;letter-spacing:.12em;font-size:9px}.f2-kpi b{display:block;font-size:27px;margin-top:7px}.f2-toolbar-main{display:grid;grid-template-columns:1.8fr 1fr 180px auto;gap:9px}.f2-input,.f2-select{width:100%;background:#061522;color:#eef8ff;border:1px solid #1a435d;border-radius:11px;padding:12px 13px;outline:none}.f2-input:focus,.f2-select:focus{border-color:#18d8ff;box-shadow:0 0 0 3px #18d8ff12}.f2-main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,.85fr);gap:16px}.f2-panel{background:linear-gradient(145deg,#081a2b,#06131f);border:1px solid #173a52;border-radius:18px;padding:18px;min-width:0}.f2-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.f2-panel h2{margin:0;font-size:18px}.f2-muted{color:#7891a5}.f2-study-card{margin-top:14px;min-height:430px;border:1px solid #1d7893;border-radius:20px;background:radial-gradient(circle at 50% 15%,#16d9ff20,transparent 42%),linear-gradient(145deg,#092238,#06131f);position:relative;overflow:auto;cursor:pointer;padding:46px;display:flex;align-items:center;justify-content:center;text-align:center}.f2-study-inner{width:min(900px,100%);display:grid;gap:18px}.f2-study-inner small{color:#18d8ff;letter-spacing:.18em;font-weight:900}.f2-study-content{font-size:calc(28px * var(--f2-scale,1));line-height:1.45;overflow-wrap:anywhere}.f2-study-content *{font-size:inherit!important;line-height:inherit!important}.f2-study-content h1,.f2-study-content h2,.f2-study-content h3{font-weight:900;margin:.15em 0}.f2-study-content ul,.f2-study-content ol{text-align:left;display:inline-block}.f2-study-card em{color:#7990a4;font-size:13px}.f2-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.f2-rate{flex:1}.f2-scale{display:flex;align-items:center;gap:6px;border:1px solid #1b4057;border-radius:11px;padding:4px;background:#071827}.f2-scale button{height:34px;min-width:38px;border:1px solid #254c64;background:#0a1d2d;color:#fff;border-radius:8px;cursor:pointer;font-weight:900}.f2-scale output{min-width:46px;text-align:center;font-size:10px;color:#8ba4b8;font-weight:900}.f2-bank{max-height:510px;overflow:auto;display:grid;gap:8px;margin-top:13px;padding-right:3px}.f2-card-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px;border:1px solid #15364c;border-radius:12px;background:#071624}.f2-card-row:hover{border-color:#25627e}.f2-card-title{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.f2-card-meta{font-size:10px;color:#71899d;margin-top:4px}.f2-badge{font-size:8px;font-weight:900;letter-spacing:.08em;padding:6px 8px;border-radius:999px;background:#102d40;color:#8ee7f7}.f2-badge.known{background:#0c3329;color:#67f4bb}.f2-row-actions{display:flex;gap:6px}.f2-empty{padding:55px 20px;text-align:center;color:#748da2;border:1px dashed #21485f;border-radius:14px}.f2-editor-backdrop,.f2-fullscreen{position:fixed;inset:0;z-index:50000;background:rgba(1,7,13,.9);backdrop-filter:blur(14px);overflow:auto}.f2-editor-wrap{width:min(1180px,94vw);margin:30px auto;background:#081827;border:1px solid #21516b;border-radius:20px;box-shadow:0 40px 120px #000;padding:22px}.f2-editor-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}.f2-editor-head h2{margin:4px 0}.f2-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.f2-field label{display:block;font-size:9px;color:#829aae;font-weight:900;text-transform:uppercase;margin-bottom:5px}.f2-editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.f2-editor-pane{border:1px solid #173d55;border-radius:15px;overflow:hidden;background:#061522}.f2-pane-head{padding:12px 14px;border-bottom:1px solid #173d55}.f2-pane-head span{display:block;color:#18d8ff;font-size:9px;letter-spacing:.14em;font-weight:900}.f2-pane-head b{display:block;margin-top:4px}.f2-toolbar{display:flex;flex-wrap:wrap;gap:5px;padding:8px;border-bottom:1px solid #173d55}.f2-toolbar button{height:31px;min-width:31px;border:1px solid #244d65;background:#0a1e30;color:#edf8ff;border-radius:7px;cursor:pointer;font-weight:900}.f2-toolbar button:hover{border-color:#18d8ff}.f2-editor{min-height:260px;padding:16px;outline:none;color:#eef8ff;line-height:1.6;overflow:auto;caret-color:#18d8ff}.f2-editor:empty:before{content:attr(data-placeholder);color:#597388}.f2-help{font-size:9px;color:#6f899e;padding:8px 12px;border-top:1px solid #173d55}.f2-editor-footer{display:flex;justify-content:space-between;gap:10px;margin-top:15px}.f2-fullscreen{padding:20px}.f2-full-inner{width:min(1200px,94vw);margin:auto;min-height:100%;display:flex;flex-direction:column}.f2-full-top{padding:10px 0 18px;display:flex;justify-content:space-between;gap:12px;align-items:center}.f2-full-card{flex:1;min-height:65vh;display:flex;align-items:center;justify-content:center;border:1px solid #1d7893;border-radius:24px;background:radial-gradient(circle at 50% 15%,#16d9ff20,transparent 45%),#061523;padding:60px;overflow:auto}.f2-full-content{font-size:calc(42px * var(--f2-scale,1));line-height:1.45;text-align:center;max-width:1000px}.f2-full-content *{font-size:inherit!important;line-height:inherit!important}@media(max-width:1050px){.f2-kpis{grid-template-columns:repeat(3,1fr)}.f2-main{grid-template-columns:1fr}.f2-meta{grid-template-columns:1fr 1fr}.f2-toolbar-main{grid-template-columns:1fr 1fr}}@media(max-width:700px){.f2-head{flex-direction:column}.f2-actions{justify-content:flex-start}.f2-kpis{grid-template-columns:1fr 1fr}.f2-toolbar-main{grid-template-columns:1fr}.f2-editor-grid{grid-template-columns:1fr}.f2-meta{grid-template-columns:1fr}.f2-card-row{grid-template-columns:1fr}.f2-row-actions{justify-content:flex-start}.f2-study-card{padding:28px;min-height:360px}.f2-study-content{font-size:calc(23px * var(--f2-scale,1))}.f2-full-card{padding:30px}}';document.head.appendChild(s);
+  }
+  let scale=Number(localStorage.getItem("jucaFlashV2:scale")||"1");if(!Number.isFinite(scale))scale=1;scale=Math.min(1.5,Math.max(.75,scale));
+  const q=String(window.__jucaFlashV2Q||""),deck=String(window.__jucaFlashV2Deck||"all"),status=String(window.__jucaFlashV2Status||"all");
+  const all=db.flashcards||[],decks=[...new Set(all.map(x=>String(x.deck||"Geral").trim()||"Geral"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+  const filtered=all.filter(x=>{const hay=[x.title,x.subtitle,x.front,x.back,x.deck,x.tags,x.source,x.note].map(v=>String(v||"")).join(" ").toLowerCase();return(!q||hay.includes(q.toLowerCase()))&&(deck==="all"||String(x.deck||"Geral")===deck)&&(status==="all"||String(x.status||"review")===status)});
+  if(flashIndex>=filtered.length)flashIndex=Math.max(0,filtered.length-1);
+  const active=filtered[flashIndex]||null,known=all.filter(x=>x.status==="known").length,review=all.length-known;
+  c.innerHTML='<div class="f2"><header class="f2-head"><div><span class="f2-eyebrow">JUCA MENTOR · MEMORIZAÇÃO INTELIGENTE</span><h1>Flashcards</h1><p>Crie, organize e revise seus cards com leitura estável e formatação controlada.</p></div><div class="f2-actions"><button class="f2-btn" data-f2-import>Importar</button><button class="f2-btn" data-f2-export>Exportar</button><button class="f2-btn" data-f2-full>Tela cheia</button><button class="f2-btn primary" data-f2-new>+ Novo flashcard</button><input id="f2-file" type="file" hidden accept=".json,.csv,.tsv,.txt"></div></header>'+
+  '<section class="f2-kpis"><div class="f2-kpi"><small>Total</small><b>'+all.length+'</b></div><div class="f2-kpi"><small>Conhecidos</small><b>'+known+'</b></div><div class="f2-kpi"><small>Para revisar</small><b>'+review+'</b></div><div class="f2-kpi"><small>Baralhos</small><b>'+decks.length+'</b></div><div class="f2-kpi"><small>Taxa conhecida</small><b>'+(all.length?Math.round(known/all.length*100):0)+'%</b></div></section>'+
+  '<section class="f2-toolbar-main"><input class="f2-input" id="f2-q" value="'+esc(q)+'" placeholder="Buscar pergunta, resposta, fonte ou tag..."><select class="f2-select" id="f2-deck"><option value="all">Todos os baralhos</option>'+decks.map(x=>'<option value="'+esc(x)+'" '+(deck===x?"selected":"")+'>'+esc(x)+'</option>').join("")+'</select><select class="f2-select" id="f2-status"><option value="all" '+(status==="all"?"selected":"")+'>Todos os status</option><option value="known" '+(status==="known"?"selected":"")+'>Conhecidos</option><option value="review" '+(status==="review"?"selected":"")+'>Para revisar</option></select><div class="f2-scale"><button data-f2-minus>A−</button><output>'+Math.round(scale*100)+'%</output><button data-f2-plus>A+</button></div></section>'+
+  '<section class="f2-main"><section class="f2-panel"><div class="f2-panel-head"><div><h2>'+(active?"Card "+(flashIndex+1)+" de "+filtered.length:"Fila vazia")+'</h2><span class="f2-muted">'+(active?esc(active.deck||"Geral"):"Nenhum resultado")+'</span></div><div class="f2-controls"><button class="f2-btn" data-f2-prev '+(!active?"disabled":"")+'>←</button><button class="f2-btn" data-f2-next '+(!active?"disabled":"")+'>→</button></div></div>'+
+  (active?'<div class="f2-study-card" data-f2-flip style="--f2-scale:'+scale+'"><div class="f2-study-inner"><small>'+ (flashFlipped?"RESPOSTA":"PERGUNTA") +'</small><div class="f2-study-content">'+flashV2Clean(flashFlipped?active.back:active.front)+'</div><em>'+ (flashFlipped?"Clique para voltar":"Clique ou pressione ESPAÇO para revelar") +'</em></div></div><div class="f2-controls"><button class="f2-btn danger f2-rate" data-f2-review>↻ Revisar</button><button class="f2-btn primary f2-rate" data-f2-known>✓ Sei</button><button class="f2-btn" data-f2-edit="'+active.id+'">Editar</button><button class="f2-btn danger" data-f2-delete="'+active.id+'">Excluir</button></div>':'<div class="f2-empty">Nenhum card encontrado.<br><br><button class="f2-btn primary" data-f2-new>Criar flashcard</button></div>')+
+  '</section><section class="f2-panel"><div class="f2-panel-head"><div><h2>Banco de cards</h2><span class="f2-muted">'+filtered.length+' resultado(s)</span></div></div><div class="f2-bank">'+(filtered.length?filtered.map(x=>'<article class="f2-card-row"><div><div class="f2-card-title">'+esc(x.title||flashV2Text(x.front).slice(0,90)||"Sem título")+'</div><div class="f2-card-meta">'+esc(x.deck||"Geral")+' · '+esc(flashV2Text(x.front).slice(0,100))+'</div></div><span class="f2-badge '+(x.status==="known"?"known":"")+'">'+(x.status==="known"?"SEI":"REVISAR")+'</span><div class="f2-row-actions"><button class="f2-btn icon" data-f2-edit="'+x.id+'" title="Editar">✎</button><button class="f2-btn icon danger" data-f2-delete="'+x.id+'" title="Excluir">🗑</button></div></article>').join(""):'<div class="f2-empty">Nenhum resultado.</div>')+'</div></section></section></div>';
+  const file=c.querySelector("#f2-file");
+  c.querySelector("#f2-q").oninput=e=>{window.__jucaFlashV2Q=e.target.value;flashIndex=0;render()};
+  c.querySelector("#f2-deck").onchange=e=>{window.__jucaFlashV2Deck=e.target.value;flashIndex=0;flashFlipped=false;render()};
+  c.querySelector("#f2-status").onchange=e=>{window.__jucaFlashV2Status=e.target.value;flashIndex=0;flashFlipped=false;render()};
+  c.querySelector("[data-f2-minus]").onclick=()=>{scale=Math.max(.75,Math.round((scale-.1)*20)/20);localStorage.setItem("jucaFlashV2:scale",scale);render()};
+  c.querySelector("[data-f2-plus]").onclick=()=>{scale=Math.min(1.5,Math.round((scale+.1)*20)/20);localStorage.setItem("jucaFlashV2:scale",scale);render()};
+  c.querySelector("[data-f2-flip]")?.addEventListener("click",()=>{flashFlipped=!flashFlipped;render()});
+  c.querySelector("[data-f2-prev]")?.addEventListener("click",()=>{if(!filtered.length)return;flashIndex=(flashIndex-1+filtered.length)%filtered.length;flashFlipped=false;render()});
+  c.querySelector("[data-f2-next]")?.addEventListener("click",()=>{if(!filtered.length)return;flashIndex=(flashIndex+1)%filtered.length;flashFlipped=false;render()});
+  c.querySelector("[data-f2-known]")?.addEventListener("click",()=>{if(!active)return;active.status="known";active.reviews=(active.reviews||0)+1;saveDB();flashFlipped=false;render()});
+  c.querySelector("[data-f2-review]")?.addEventListener("click",()=>{if(!active)return;active.status="review";active.reviews=(active.reviews||0)+1;saveDB();flashFlipped=false;render()});
+  c.querySelectorAll("[data-f2-edit]").forEach(b=>b.onclick=()=>flashV2Editor(b.dataset.f2Edit));
+  c.querySelectorAll("[data-f2-delete]").forEach(b=>b.onclick=()=>flashV2Delete(b.dataset.f2Delete));
+  c.querySelectorAll("[data-f2-new]").forEach(b=>b.onclick=()=>flashV2Editor());
+  c.querySelector("[data-f2-import]").onclick=()=>file.click();
+  file.onchange=e=>{const f=e.target.files?.[0];if(f)importFlashFile(f);e.target.value=""};
+  c.querySelector("[data-f2-export]").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(all,null,2)],{type:"application/json"}));a.download="juca-flashcards.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
+  c.querySelector("[data-f2-full]").onclick=()=>flashV2Full(filtered.length?filtered:all);
+}
+
 function bindFlashEvents(c){
 const file=c.querySelector("#flash-file");
 file?.addEventListener("change",e=>{const f=e.target.files?.[0];if(f)importFlashFile(f);e.target.value=""});
