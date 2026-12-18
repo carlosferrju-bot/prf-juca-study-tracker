@@ -79,76 +79,103 @@ function edit(old,onSave,onDelete){
    if(line.hasChildNodes() || !frag.childNodes.length)frag.appendChild(line);
    q.appendChild(frag);
  };
- const currentCitationLine=()=>{
+ const selectionElement=()=>{
    const sel=window.getSelection();
    const node=sel?.anchorNode;
-   const el=node?.nodeType===3?node.parentElement:node;
+   return node?.nodeType===3?node.parentElement:node;
+ };
+ const currentCitationLine=()=>{
+   const el=selectionElement();
    return el?.closest?.(".j5-cite-line")||null;
+ };
+ const currentEditableBlock=()=>{
+   const el=selectionElement();
+   if(!el)return null;
+   const area=el.closest?.(".j5-structured-area");
+   if(!area)return null;
+   const block=el.closest?.("h2,h3,p,div,li");
+   return block&&block!==area?block:area;
+ };
+ const placeCaretEnd=node=>{
+   if(!node)return;
+   const sel=window.getSelection(),r=document.createRange();
+   r.selectNodeContents(node);
+   r.collapse(false);
+   sel?.removeAllRanges();
+   sel?.addRange(r);
  };
  const splitCitationLine=line=>{
    const quote=line?.closest("blockquote");
    if(!quote||!line)return false;
-   const nextLine=line.nextElementSibling;
-   const prevLine=line.previousElementSibling;
-   // Ao desativar, a linha atual sai do bloco de citação e volta
-   // ao elemento padrão do editor, preservando apenas formatações
-   // de texto que o usuário aplicou (negrito, itálico etc.).
-   line.classList.remove("j5-cite-line");
-   if(nextLine){
-     const after=quote.cloneNode(false);
-     while(line.nextSibling)after.appendChild(line.nextSibling);
-     if(prevLine){
-       quote.after(line);
-       line.after(after);
-     }else{
-       quote.before(line);
-       quote.after(after);
+   const next=line.nextElementSibling;
+   const normal=document.createElement("div");
+   normal.className="j5-normal-line";
+   while(line.firstChild)normal.appendChild(line.firstChild);
+   line.replaceWith(normal);
+   if(next){
+     const after=document.createElement("blockquote");
+     while(next){
+       const n=next.nextSibling;
+       after.appendChild(next);
+       next=n;
      }
-   }else{
-     quote.after(line);
+     quote.after(after);
    }
    if(!quote.children.length)quote.remove();
-   return true;
+   placeCaretEnd(normal);
+   return normal;
  };
  const normalizeCitations=a=>{
    const quotes=[...a.querySelectorAll("blockquote")];
    quotes.forEach(q=>{
      ensureCitationLines(q);
      let next=q.nextElementSibling;
-     while(next && next.tagName==="BLOCKQUOTE"){
+     while(next&&next.tagName==="BLOCKQUOTE"){
        ensureCitationLines(next);
        while(next.firstChild)q.appendChild(next.firstChild);
        next.remove();
        next=q.nextElementSibling;
      }
+     if(!q.children.length)q.remove();
    });
  };
  const deactivateCitationLine=()=>{
    const line=currentCitationLine();
-   if(!line)return false;
-   splitCitationLine(line);
-   return true;
+   if(!line)return null;
+   return splitCitationLine(line);
+ };
+ const activateCitationLine=()=>{
+   const existing=currentCitationLine();
+   if(existing)return existing;
+   const block=currentEditableBlock();
+   if(!block)return null;
+   const quote=document.createElement("blockquote");
+   const line=document.createElement("div");
+   line.className="j5-cite-line";
+   while(block.firstChild)line.appendChild(block.firstChild);
+   quote.appendChild(line);
+   block.replaceWith(quote);
+   placeCaretEnd(line);
+   return line;
  };
  m.querySelectorAll(".j5-structured-area").forEach(a=>{
    a.addEventListener("focus",()=>active=a);
    a.addEventListener("keydown",e=>{
-     if(e.key!=="Enter" || e.shiftKey) return;
-     const sel=window.getSelection();
-     const node=sel?.anchorNode;
-     const quote=node?.nodeType===3?node.parentElement?.closest?.("blockquote"):node?.closest?.("blockquote");
-     if(!quote)return;
-     e.preventDefault();
-     ensureCitationLines(quote);
+     if(e.key!=="Enter" || e.shiftKey)return;
      const line=currentCitationLine();
      if(!line)return;
-     const range=sel.getRangeAt(0);
+     e.preventDefault();
+     const sel=window.getSelection();
+     if(!sel?.rangeCount)return;
+     const range=sel.getRangeAt(0).cloneRange();
      if(!range.collapsed)range.deleteContents();
-     const split=range.cloneRange();
-     split.setEndAfter(line);
-     const frag=split.extractContents();
+     const tail=range.cloneRange();
+     tail.setEndAfter(line);
+     const frag=tail.extractContents();
      const next=document.createElement("div");
      next.className="j5-cite-line";
-     next.appendChild(frag);
+     if(frag.childNodes.length)next.appendChild(frag);
+     else next.appendChild(document.createElement("br"));
      line.after(next);
      const caret=document.createRange();
      caret.selectNodeContents(next);
@@ -158,7 +185,11 @@ function edit(old,onSave,onDelete){
      preview();
    });
    a.addEventListener("input",()=>{normalizeCitations(a);preview()});
-   a.addEventListener("paste",e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData?.getData("text/plain")||"");preview()});
+   a.addEventListener("paste",e=>{
+     e.preventDefault();
+     document.execCommand("insertText",false,e.clipboardData?.getData("text/plain")||"");
+     preview();
+   });
  });
  m.querySelectorAll(".j5-tools button").forEach(b=>{
    b.addEventListener("mousedown",e=>e.preventDefault());
@@ -169,29 +200,33 @@ function edit(old,onSave,onDelete){
      focusArea(active);
      if(savedRange){try{sel.removeAllRanges();sel.addRange(savedRange)}catch{}}
      if(cmd==="removeFormat"){
-       if(deactivateCitationLine()){
-         const line=currentCitationLine();
-         if(line){
+       const line=currentCitationLine();
+       if(line){
+         const normal=splitCitationLine(line);
+         if(normal){
+           const rr=document.createRange();
+           rr.selectNodeContents(normal);
            sel?.removeAllRanges();
-           const rr=document.createRange();rr.selectNodeContents(line);rr.collapse(false);sel?.addRange(rr);
+           sel?.addRange(rr);
            document.execCommand("removeFormat",false,null);
+           placeCaretEnd(normal);
          }
        }else{
          document.execCommand("removeFormat",false,null);
          document.execCommand("formatBlock",false,"p");
        }
      }else if(cmd==="formatBlock" && v==="blockquote"){
-       const quote=currentCitationLine()?.closest("blockquote")||(()=>{const n=sel?.anchorNode;const el=n?.nodeType===3?n.parentElement:n;return el?.closest?.("blockquote")||null})()
-       if(quote){
+       if(currentCitationLine()){
          deactivateCitationLine();
        }else{
-         document.execCommand("formatBlock",false,"blockquote");
-         const q=(()=>{const n=sel?.anchorNode;const el=n?.nodeType===3?n.parentElement:n;return el?.closest?.("blockquote")||null})();
-         if(q)ensureCitationLines(q);
+         activateCitationLine();
        }
        if(active)normalizeCitations(active);
-     }else document.execCommand(cmd,false,v);
-     active?.focus();preview();
+     }else{
+       document.execCommand(cmd,false,v);
+     }
+     active?.focus();
+     preview();
    };
  });
  m.querySelectorAll("[data-textcolor]").forEach(b=>{
