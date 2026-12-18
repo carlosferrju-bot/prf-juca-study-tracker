@@ -142,36 +142,29 @@ function edit(old,onSave,onDelete){
  };
  const splitCitationLine=line=>{
    const quote=line?.closest("blockquote");
-   if(!quote||!line)return false;
-   const normal=document.createElement("div");
-   normal.className="j5-normal-line";
-   while(line.firstChild)normal.appendChild(line.firstChild);
+   if(!quote||!line||!quote.parentNode)return false;
+   const parent=quote.parentNode;
    const children=[...quote.children];
    const idx=children.indexOf(line);
    if(idx<0)return false;
    const before=children.slice(0,idx);
    const after=children.slice(idx+1);
+   const normal=document.createElement("div");
+   normal.className="j5-normal-line";
+   while(line.firstChild)normal.appendChild(line.firstChild);
+   let afterQuote=null;
    if(after.length){
-     const afterQuote=document.createElement("blockquote");
+     afterQuote=document.createElement("blockquote");
      after.forEach(n=>afterQuote.appendChild(n));
-     if(before.length){
-       quote.appendChild(line);
-       line.remove();
-       quote.after(normal);
-       normal.after(afterQuote);
-     }else{
-       quote.remove();
-       normal.after(afterQuote);
-     }
-   }else if(before.length){
-     quote.appendChild(line);
-     line.remove();
+   }
+   quote.removeChild(line);
+   if(before.length){
      quote.after(normal);
    }else{
-     quote.remove();
-     const parent=quote.parentNode;
-     if(parent)parent.appendChild(normal);
+     parent.insertBefore(normal,quote);
    }
+   if(afterQuote)normal.after(afterQuote);
+   if(!quote.children.length)quote.remove();
    placeCaretEnd(normal);
    return normal;
  };
