@@ -56,6 +56,19 @@ function edit(old,onSave,onDelete){
    return (t?'<h2>'+t+'</h2>':"")+(s?'<h3>'+s+'</h3>':"")+(b?b:"");
  };
  hydrateStructured();
+ const normalizeCitations=a=>{
+   const quotes=[...a.querySelectorAll("blockquote")];
+   quotes.forEach(q=>{
+     let next=q.nextElementSibling;
+     while(next && next.tagName==="BLOCKQUOTE"){
+       q.appendChild(document.createElement("br"));
+       while(next.firstChild) q.appendChild(next.firstChild);
+       const remove=next;
+       next=next.nextElementSibling;
+       remove.remove();
+     }
+   });
+ };
  m.querySelectorAll(".j5-structured-area").forEach(a=>{
    a.addEventListener("focus",()=>active=a);
    a.addEventListener("keydown",e=>{
@@ -65,10 +78,18 @@ function edit(old,onSave,onDelete){
      const quote=node?.nodeType===3?node.parentElement?.closest?.("blockquote"):node?.closest?.("blockquote");
      if(!quote) return;
      e.preventDefault();
-     document.execCommand("insertHTML",false,"<br>");
+     const range=sel.getRangeAt(0);
+     range.deleteContents();
+     const br=document.createElement("br");
+     range.insertNode(br);
+     range.setStartAfter(br);
+     range.collapse(true);
+     sel.removeAllRanges();
+     sel.addRange(range);
+     normalizeCitations(a);
      preview();
    });
-   a.addEventListener("input",preview);
+   a.addEventListener("input",()=>{normalizeCitations(a);preview()});
    a.addEventListener("paste",e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData?.getData("text/plain")||"");preview()});
  });
  m.querySelectorAll(".j5-tools button").forEach(b=>{
@@ -81,6 +102,7 @@ function edit(old,onSave,onDelete){
        const sel=window.getSelection(), node=sel?.anchorNode?.nodeType===3?sel.anchorNode:sel?.anchorNode;
        const quote=node?.closest?.("blockquote")||node?.parentElement?.closest?.("blockquote");
        document.execCommand("formatBlock",false,quote?"p":"blockquote");
+       if(active) normalizeCitations(active);
      } else document.execCommand(cmd,false,v);
      active?.focus();preview();
    };
