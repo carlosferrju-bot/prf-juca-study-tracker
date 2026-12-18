@@ -88,14 +88,22 @@ function edit(old,onSave,onDelete){
  const splitCitationLine=line=>{
    const quote=line?.closest("blockquote");
    if(!quote||!line)return false;
-   const parent=quote.parentNode;
    const nextLine=line.nextElementSibling;
    const prevLine=line.previousElementSibling;
+   // Ao desativar, a linha atual sai do bloco de citação e volta
+   // ao elemento padrão do editor, preservando apenas formatações
+   // de texto que o usuário aplicou (negrito, itálico etc.).
+   line.classList.remove("j5-cite-line");
    if(nextLine){
      const after=quote.cloneNode(false);
      while(line.nextSibling)after.appendChild(line.nextSibling);
-     if(prevLine)quote.after(line,after);
-     else quote.before(line); quote.after(after);
+     if(prevLine){
+       quote.after(line);
+       line.after(after);
+     }else{
+       quote.before(line);
+       quote.after(after);
+     }
    }else{
      quote.after(line);
    }
