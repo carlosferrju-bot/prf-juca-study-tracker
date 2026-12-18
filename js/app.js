@@ -244,7 +244,7 @@ function editaisAdmin(c){
   });
 }
 function slug(v){return String(v||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)}
-function render(){renderShell();({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media,"editais-admin":editaisAdmin}[view]||dashboard)($("#page"));applySiteMedia();renderTimer();if(modal)openModal(modal)}
+function render(){renderShell();if(view==="flashcards"&&window.renderFlashcardsV3){window.renderFlashcardsV3($("#page"))}else{({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media,"editais-admin":editaisAdmin}[view]||dashboard)($("#page"))}applySiteMedia();renderTimer();if(modal)openModal(modal)}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
