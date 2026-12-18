@@ -31,3 +31,4 @@ window.renderFlashcardsV3=function(root){
  root.querySelectorAll("[data-new]").forEach(b=>b.onclick=()=>editor(null,x=>{db.flashcards.push(x);save(db);window.__fcxI=db.flashcards.length-1;renderFlashcardsV3(root)},()=>{}));
  root.querySelector("[data-export]").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(all,null,2)],{type:"application/json"}));a.download="juca-flashcards.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
 }
+})();
