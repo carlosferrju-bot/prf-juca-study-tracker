@@ -86,7 +86,13 @@ function edit(old,onSave,onDelete){
  };
  const currentCitationLine=()=>{
    const el=selectionElement();
-   return el?.closest?.(".j5-cite-line")||null;
+   if(!el)return null;
+   const direct=el.closest?.(".j5-cite-line");
+   if(direct)return direct;
+   const quote=el.closest?.("blockquote");
+   if(!quote)return null;
+   ensureCitationLines(quote);
+   return [...quote.children].find(line=>line.contains(el)||line===el)||null;
  };
  const currentEditableBlock=()=>{
    const el=selectionElement();
@@ -162,7 +168,15 @@ function edit(old,onSave,onDelete){
    a.addEventListener("focus",()=>active=a);
    a.addEventListener("keydown",e=>{
      if(e.key!=="Enter" || e.shiftKey)return;
-     const line=currentCitationLine();
+     let line=currentCitationLine();
+     if(!line){
+       const el=selectionElement();
+       const quote=el?.closest?.("blockquote");
+       if(quote){
+         ensureCitationLines(quote);
+         line=currentCitationLine();
+       }
+     }
      if(!line)return;
      e.preventDefault();
      const sel=window.getSelection();
@@ -177,11 +191,7 @@ function edit(old,onSave,onDelete){
      if(frag.childNodes.length)next.appendChild(frag);
      else next.appendChild(document.createElement("br"));
      line.after(next);
-     const caret=document.createRange();
-     caret.selectNodeContents(next);
-     caret.collapse(true);
-     sel.removeAllRanges();
-     sel.addRange(caret);
+     placeCaretEnd(next);
      preview();
    });
    a.addEventListener("input",()=>{normalizeCitations(a);preview()});
@@ -225,7 +235,6 @@ function edit(old,onSave,onDelete){
      }else{
        document.execCommand(cmd,false,v);
      }
-     active?.focus();
      preview();
    };
  });
