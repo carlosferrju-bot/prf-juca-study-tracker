@@ -135,3 +135,4 @@ function init(){
 }
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",init):init();
 })();
+/* JUCA FLASHCARDS • production sync: 2026-12-18 */
