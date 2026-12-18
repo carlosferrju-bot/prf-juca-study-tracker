@@ -279,13 +279,16 @@ function edit(old,onSave,onDelete){
        return n?.nodeType===3?n.parentElement:n;
      };
      const savedElement=rangeElement(savedRange);
-     const savedLine=savedElement?.closest?.(".j5-cite-line")||null;
+     const savedLine=savedElement?.closest?.(".j5-cite-line,.j5-normal-line")||null;
      focusArea(active);
      if(savedRange){try{sel.removeAllRanges();sel.addRange(savedRange)}catch{}}
      if(cmd==="removeFormat"){
-       const line=savedLine||currentCitationLine();
+       const line=savedLine||currentEditorLine();
        if(line){
-         const normal=splitCitationLine(line);
+         let normal=line;
+         if(line.classList.contains("j5-cite-line")){
+           normal=splitCitationLine(line);
+         }
          if(normal){
            normal.classList.add("j5-normal-line");
            normal.querySelectorAll("span,b,strong,i,em,u,s,del,font").forEach(n=>{
@@ -298,10 +301,10 @@ function edit(old,onSave,onDelete){
              n.replaceWith(wrap);
            });
            placeCaretEnd(normal);
+           active?.focus();
          }
        }else{
          document.execCommand("removeFormat",false,null);
-         document.execCommand("formatBlock",false,"p");
        }
      }else if(cmd==="formatBlock" && v==="blockquote"){
        const line=savedLine||currentCitationLine();
