@@ -143,21 +143,35 @@ function edit(old,onSave,onDelete){
  const splitCitationLine=line=>{
    const quote=line?.closest("blockquote");
    if(!quote||!line)return false;
-   const next=line.nextElementSibling;
    const normal=document.createElement("div");
    normal.className="j5-normal-line";
    while(line.firstChild)normal.appendChild(line.firstChild);
-   line.replaceWith(normal);
-   if(next){
-     const after=document.createElement("blockquote");
-     while(next){
-       const n=next.nextSibling;
-       after.appendChild(next);
-       next=n;
+   const children=[...quote.children];
+   const idx=children.indexOf(line);
+   if(idx<0)return false;
+   const before=children.slice(0,idx);
+   const after=children.slice(idx+1);
+   if(after.length){
+     const afterQuote=document.createElement("blockquote");
+     after.forEach(n=>afterQuote.appendChild(n));
+     if(before.length){
+       quote.appendChild(line);
+       line.remove();
+       quote.after(normal);
+       normal.after(afterQuote);
+     }else{
+       quote.remove();
+       normal.after(afterQuote);
      }
-     quote.after(after);
+   }else if(before.length){
+     quote.appendChild(line);
+     line.remove();
+     quote.after(normal);
+   }else{
+     quote.remove();
+     const parent=quote.parentNode;
+     if(parent)parent.appendChild(normal);
    }
-   if(!quote.children.length)quote.remove();
    placeCaretEnd(normal);
    return normal;
  };
