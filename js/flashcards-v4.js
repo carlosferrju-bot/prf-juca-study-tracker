@@ -21,12 +21,12 @@ function edit(old,onSave,onDelete){
  document.body.appendChild(m);
  const syncSubjects=()=>{
    const deckName=m.querySelector("#j5d")?.value||"Geral";
-   const data=catalog(db);
-   const deck=data.flashcardDecks.find(d=>d.name===deckName);
+   const liveDb=catalog(read());
+   const deck=liveDb.flashcardDecks.find(d=>d.name===deckName);
    const select=m.querySelector("#j5s");
    if(!select)return;
-   const subjects=(deck?.subjects?.length?deck.subjects:["Geral"]);
-   const current=select.value||c?.subject||"Geral";
+   const subjects=Array.isArray(deck?.subjects)&&deck.subjects.length?deck.subjects:["Geral"];
+   const current=c?.subject||select.value||subjects[0];
    select.innerHTML=subjects.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join("");
    select.value=subjects.includes(current)?current:subjects[0];
  };
