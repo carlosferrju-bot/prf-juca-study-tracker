@@ -58,6 +58,16 @@ function edit(old,onSave,onDelete){
  hydrateStructured();
  m.querySelectorAll(".j5-structured-area").forEach(a=>{
    a.addEventListener("focus",()=>active=a);
+   a.addEventListener("keydown",e=>{
+     if(e.key!=="Enter" || e.shiftKey) return;
+     const sel=window.getSelection();
+     const node=sel?.anchorNode;
+     const quote=node?.nodeType===3?node.parentElement?.closest?.("blockquote"):node?.closest?.("blockquote");
+     if(!quote) return;
+     e.preventDefault();
+     document.execCommand("insertHTML",false,"<br>");
+     preview();
+   });
    a.addEventListener("input",preview);
    a.addEventListener("paste",e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData?.getData("text/plain")||"");preview()});
  });
@@ -67,7 +77,11 @@ function edit(old,onSave,onDelete){
      focusArea(active);
      const cmd=b.dataset.c,v=b.dataset.v||null;
      if(cmd==="removeFormat"){document.execCommand("removeFormat",false,null);document.execCommand("formatBlock",false,"p")}
-     else document.execCommand(cmd,false,v);
+     else if(cmd==="formatBlock" && v==="blockquote"){
+       const sel=window.getSelection(), node=sel?.anchorNode?.nodeType===3?sel.anchorNode:sel?.anchorNode;
+       const quote=node?.closest?.("blockquote")||node?.parentElement?.closest?.("blockquote");
+       document.execCommand("formatBlock",false,quote?"p":"blockquote");
+     } else document.execCommand(cmd,false,v);
      active?.focus();preview();
    };
  });
