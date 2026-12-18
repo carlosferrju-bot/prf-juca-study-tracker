@@ -122,6 +122,22 @@ function edit(old,onSave,onDelete){
    start.collapse(true);
    return r.compareBoundaryPoints(Range.START_TO_START,start)===0;
  };
+ const splitNormalLine=line=>{
+   if(!line||!line.parentNode)return false;
+   const range=window.getSelection()?.rangeCount?window.getSelection().getRangeAt(0).cloneRange():null;
+   if(!range||!line.contains(range.startContainer))return false;
+   if(!range.collapsed)range.deleteContents();
+   const tail=range.cloneRange();
+   tail.setEndAfter(line);
+   const frag=tail.extractContents();
+   const next=document.createElement("div");
+   next.className="j5-normal-line";
+   if(frag.childNodes.length)next.appendChild(frag);
+   else next.appendChild(document.createElement("br"));
+   line.after(next);
+   placeCaretEnd(next);
+   return next;
+ };
  const currentEditableBlock=()=>{
    const line=currentEditorLine();
    if(line)return line;
@@ -221,6 +237,12 @@ function edit(old,onSave,onDelete){
        }
      }
      if(e.key!=="Enter" || e.shiftKey)return;
+     if(line?.classList.contains("j5-normal-line")){
+       e.preventDefault();
+       const next=splitNormalLine(line);
+       if(next)preview();
+       return;
+     }
      if(!line?.classList.contains("j5-cite-line"))return;
      e.preventDefault();
      const sel=window.getSelection();
