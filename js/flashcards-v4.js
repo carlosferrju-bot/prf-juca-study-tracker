@@ -256,22 +256,20 @@ function edit(old,onSave,onDelete){
      if(cmd==="removeFormat"){
        const line=savedLine||currentCitationLine();
        if(line){
-         const quote=line.closest("blockquote");
-         const normal=document.createElement("div");
-         normal.className="j5-normal-line";
-         while(line.firstChild)normal.appendChild(line.firstChild);
-         normal.querySelectorAll("span,b,strong,i,em,u,s,del,font").forEach(n=>{
-           while(n.firstChild)n.parentNode.insertBefore(n.firstChild,n);
-           n.remove();
-         });
-         normal.querySelectorAll("h2,h3,p,blockquote").forEach(n=>{
-           const wrap=document.createDocumentFragment();
-           while(n.firstChild)wrap.appendChild(n.firstChild);
-           n.replaceWith(wrap);
-         });
-         line.replaceWith(normal);
-         if(quote&&!quote.children.length)quote.remove();
-         placeCaretEnd(normal);
+         const normal=splitCitationLine(line);
+         if(normal){
+           normal.classList.add("j5-normal-line");
+           normal.querySelectorAll("span,b,strong,i,em,u,s,del,font").forEach(n=>{
+             while(n.firstChild)n.parentNode.insertBefore(n.firstChild,n);
+             n.remove();
+           });
+           normal.querySelectorAll("h2,h3,p,blockquote").forEach(n=>{
+             const wrap=document.createDocumentFragment();
+             while(n.firstChild)wrap.appendChild(n.firstChild);
+             n.replaceWith(wrap);
+           });
+           placeCaretEnd(normal);
+         }
        }else{
          document.execCommand("removeFormat",false,null);
          document.execCommand("formatBlock",false,"p");
@@ -279,13 +277,8 @@ function edit(old,onSave,onDelete){
      }else if(cmd==="formatBlock" && v==="blockquote"){
        const line=savedLine||currentCitationLine();
        if(line){
-         const quote=line.closest("blockquote");
-         const normal=document.createElement("div");
-         normal.className="j5-normal-line";
-         while(line.firstChild)normal.appendChild(line.firstChild);
-         line.replaceWith(normal);
-         if(quote&&!quote.children.length)quote.remove();
-         placeCaretEnd(normal);
+         const normal=splitCitationLine(line);
+         if(normal)placeCaretEnd(normal);
        }else{
          activateCitationLine();
        }
