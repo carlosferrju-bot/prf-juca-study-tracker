@@ -321,6 +321,24 @@ async function getStudyState(userId){
 }
 async function saveStudyState(state,attempt=0){
   const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");
+  // Proteção contra perda de dados: um estado vazio/local não pode sobrescrever
+  // um estado remoto já preenchido durante a hidratação ou troca de dispositivo.
+  if(!window.__prfAllowDestructiveCloudSave){
+    try{
+      const current=await getStudyState(uid);
+      const remote=current?.state||null;
+      const arr=(x,k)=>Array.isArray(x?.[k])?x[k]:[];
+      const remoteCounts={records:arr(remote,"records").length,flashcards:arr(remote,"flashcards").length,questionRecords:arr(remote,"questionRecords").length};
+      const incomingCounts={records:arr(state,"records").length,flashcards:arr(state,"flashcards").length,questionRecords:arr(state,"questionRecords").length};
+      const shrinks=Object.keys(remoteCounts).some(k=>incomingCounts[k]<remoteCounts[k]);
+      if(shrinks && (remoteCounts.records+remoteCounts.flashcards+remoteCounts.questionRecords)>0){
+        window.PRFCLOUD.remoteState=remote;
+        window.PRFCLOUD.remoteStateUpdatedAt=current?.updated_at||"";
+        console.warn("[PRF JUCA CLOUD] Bloqueado overwrite destrutivo de dados remotos.",{remoteCounts,incomingCounts});
+        return current;
+      }
+    }catch(checkErr){ console.warn("[PRF JUCA CLOUD] Falha ao validar proteção anti-perda; mantendo tentativa normal.",checkErr); }
+  }
   const payload={user_id:uid,state,updated_at:new Date().toISOString()};
   const r=await client.from("study_state").upsert(payload,{onConflict:"user_id"}).select();
   if(r.error){
