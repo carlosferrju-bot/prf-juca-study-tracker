@@ -328,6 +328,7 @@ async function saveStudyState(state,attempt=0){
     throw r.error;
   }
   window.PRFCLOUD.remoteState=state;
+  window.PRFCLOUD.remoteStateUpdatedAt=new Date().toISOString();
   try{localStorage.removeItem("prfJucaStudyV5:pendingCloud")}catch(e){}
   return r.data?.[0]||payload;
 }
@@ -377,6 +378,7 @@ async function hydrateSession(){
   window.PRFCLOUD.profile=profile;
   const pending=await flushPendingCloud(snap);
   window.PRFCLOUD.remoteState=pending||snap?.state||null;
+  window.PRFCLOUD.remoteStateUpdatedAt=snap?.updated_at||"";
   // NÃO marcar o cache local como pertencente ao usuário aqui.
   // O cache pode ter sido deixado por outra conta neste aparelho. O app.js
   // só assume sua propriedade depois de validar a conta e a sincronização
