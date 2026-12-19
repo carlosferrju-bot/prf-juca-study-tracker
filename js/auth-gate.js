@@ -377,9 +377,14 @@ async function hydrateSession(){
   window.PRFCLOUD.profile=profile;
   const pending=await flushPendingCloud(snap);
   window.PRFCLOUD.remoteState=pending||snap?.state||null;
-  // A partir daqui o cache local passa a ser explicitamente da conta autenticada.
-  try{localStorage.setItem("prfJucaStudyV5:ownerUserId",user.id)}catch(e){}
-  if(pending) try{localStorage.setItem("prfJucaStudyV5",JSON.stringify(pending))}catch(e){}
+  // NÃO marcar o cache local como pertencente ao usuário aqui.
+  // O cache pode ter sido deixado por outra conta neste aparelho. O app.js
+  // só assume sua propriedade depois de validar a conta e a sincronização
+  // com a nuvem. Assim, uma conta nova jamais herda dados locais de outra.
+  if(pending) try{
+    localStorage.setItem("prfJucaStudyV5",JSON.stringify(pending));
+    localStorage.setItem("prfJucaStudyV5:ownerUserId",user.id);
+  }catch(e){}
 window.PRFCLOUD_READY=true;document.body.classList.remove("auth-mode");
   window.dispatchEvent(new CustomEvent("prf-auth-ready"));
 }
