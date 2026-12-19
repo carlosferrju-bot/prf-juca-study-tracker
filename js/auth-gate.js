@@ -347,7 +347,14 @@ async function saveStudyState(state,attempt=0,options={}){
   }
   window.PRFCLOUD.remoteState=state;
   window.PRFCLOUD.remoteStateUpdatedAt=new Date().toISOString();
-  try{localStorage.removeItem("prfJucaStudyV5:pendingCloud")}catch(e){}
+  // O cache local é apenas espelho da nuvem. Atualize-o somente depois que
+  // o estado remoto tiver sido confirmado, evitando que um cache antigo
+  // ressuscite itens que o usuário acabou de excluir em outro dispositivo.
+  try{
+    localStorage.setItem("prfJucaStudyV5",JSON.stringify(state));
+    localStorage.setItem("prfJucaStudyV5:ownerUserId",uid);
+    localStorage.removeItem("prfJucaStudyV5:pendingCloud");
+  }catch(e){}
   return r.data?.[0]||payload;
 }
 function queueCloudSave(state){
