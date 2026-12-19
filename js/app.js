@@ -80,6 +80,48 @@ function startTimerCloudSync(){
   if(timerCloudPoll)return;
   timerCloudPoll=setInterval(()=>{pollRemoteTimer()},2000);
 }
+let cloudStatePoll=null;
+let cloudStateRefreshing=false;
+async function refreshCloudState(force=false){
+  try{
+    const uid=window.PRFCLOUD?.profile?.id||"";
+    if(!uid||!window.PRFCLOUD?.refreshState||cloudStateRefreshing)return;
+    // Nunca substitua uma alteração local que ainda está aguardando envio.
+    if(!force&&localStorage.getItem(KEY+":pendingCloud"))return;
+    cloudStateRefreshing=true;
+    const snap=await window.PRFCLOUD.refreshState();
+    const remote=snap?.state||snap;
+    if(!remote||typeof remote!=="object"||Array.isArray(remote))return;
+    const remoteAt=Date.parse(snap?.updated_at||"")||0;
+    const seenAt=Number(window.__prfCloudStateSeenAt||0);
+    if(!force&&remoteAt&&remoteAt<=seenAt)return;
+    window.__prfCloudStateSeenAt=Math.max(seenAt,remoteAt);
+    db=remote;
+    db.records=Array.isArray(db.records)?db.records:[];
+    db.flashcards=Array.isArray(db.flashcards)?db.flashcards:[];
+    db.questionRecords=Array.isArray(db.questionRecords)?db.questionRecords:[];
+    db.topics=db.topics||{};
+    db.contestTopics=db.contestTopics||{};
+    activateContest(db.settings?.contestId||"prf",false);
+    if(remote.timer){
+      timer={...timer,...remote.timer};
+      localStorage.setItem(TKEY,JSON.stringify(timer));
+    }
+    localStorage.setItem(KEY,JSON.stringify(db));
+    localStorage.setItem(KEY+":ownerUserId",uid);
+    render();
+  }catch(e){
+    console.warn("JUCA MENTOR: atualização da nuvem falhou.",e);
+  }finally{
+    cloudStateRefreshing=false;
+  }
+}
+function startCloudStateSync(){
+  if(cloudStatePoll)return;
+  cloudStatePoll=setInterval(()=>refreshCloudState(false),5000);
+  window.addEventListener("focus",()=>refreshCloudState(true));
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCloudState(true)});
+}
 function timerSeconds(){const started=Number(timer.startedAt)||0;const elapsed=Math.max(0,Number(timer.elapsed)||0);const active=!!timer.running&&!timer.paused&&started>0;const delta=active?Math.max(0,Math.floor((Date.now()-started)/1000)):0;if(timer.mode==="countdown"){const base=Math.max(0,Number(timer.remaining)||0);return active?Math.max(0,base-delta):base}return elapsed+delta}
 function timerStudySeconds(){if(timer.mode==="countdown"){const total=Math.max(0,Number(timer.duration)||Math.round((Number(timer.countdownMinutes)||0)*60));return Math.max(0,total-timerSeconds())}return Math.max(0,timerSeconds())}
 function total(fn=()=>true){return db.records.reduce((a,r)=>a+(fn(r)?Number(r.seconds||0):0),0)}
@@ -978,6 +1020,7 @@ document.addEventListener("click",e=>{
 
 startTimerClockLoop();
 startTimerCloudSync();
+startCloudStateSync();
 if(timer.intervalEnabled&&!timer.alarmStartedAt)startIntervalAlarm();
 async function bootCloudApp(){
   try{
@@ -997,10 +1040,40 @@ async function bootCloudApp(){
       db.settings?.examDate
     );
     if(remote&&typeof remote==="object"&&!Array.isArray(remote)){
-      // A nuvem é a fonte oficial da conta. O cache local só é atualizado
-      // depois de identificarmos o usuário autenticado.
-      db=remote;
-      if(remote.timer){timer={...timer,...remote.timer};localStorage.setItem(TKEY,JSON.stringify(timer))}
+      // A nuvem é a fonte oficial. Se este mesmo usuário tiver um cache local
+      // comprovadamente mais rico (legado criado antes da sincronização), fazemos
+      // uma união por ID para não perder registros antigos que ainda não chegaram
+      // à nuvem. Depois disso, a nuvem volta a ser a fonte de verdade.
+      const localSnapshot=hasLocal?JSON.parse(localStorage.getItem(KEY)||"null"):null;
+      const localRecords=Array.isArray(localSnapshot?.records)?localSnapshot.records:[];
+      const localFlashcards=Array.isArray(localSnapshot?.flashcards)?localSnapshot.flashcards:[];
+      const remoteRecords=Array.isArray(remote.records)?remote.records:[];
+      const remoteFlashcards=Array.isArray(remote.flashcards)?remote.flashcards:[];
+      const needsLegacyMerge=localOwner===uid && localSnapshot && (
+        localRecords.length>remoteRecords.length || localFlashcards.length>remoteFlashcards.length ||
+        (Array.isArray(localSnapshot.questionRecords)&&localSnapshot.questionRecords.length>(Array.isArray(remote.questionRecords)?remote.questionRecords.length:0))
+      );
+      if(needsLegacyMerge){
+        const mergeById=(a,b)=>{
+          const m=new Map((a||[]).map(x=>[String(x.id),x]));
+          (b||[]).forEach(x=>{if(!m.has(String(x.id)))m.set(String(x.id),x)});
+          return [...m.values()];
+        };
+        const merged={...remote,
+          records:mergeById(remoteRecords,localRecords),
+          flashcards:mergeById(remoteFlashcards,localFlashcards),
+          questionRecords:mergeById(remote.questionRecords||[],localSnapshot.questionRecords||[]),
+          topics:{...(remote.topics||{}),...(localSnapshot.topics||{})},
+          contestTopics:{...(localSnapshot.contestTopics||{}),...(remote.contestTopics||{})}
+        };
+        db=merged;
+        await window.PRFCLOUD.saveState(db);
+        window.__prfCloudStateSeenAt=Date.now();
+      }else{
+        db=remote;
+        window.__prfCloudStateSeenAt=Date.parse(window.PRFCLOUD?.remoteStateUpdatedAt||"")||Date.now();
+      }
+      if(db.timer){timer={...timer,...db.timer};localStorage.setItem(TKEY,JSON.stringify(timer))}
       localStorage.setItem(KEY,JSON.stringify(db));
       localStorage.setItem(KEY+":ownerUserId",uid);
     }else if(hasLocal){
