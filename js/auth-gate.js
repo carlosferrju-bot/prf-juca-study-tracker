@@ -420,14 +420,9 @@ function showBlockedState(profile){
   const [title,text]=labels[profile.status]||labels.pending;document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Aprovação</span></div></div><span class="auth-kicker">STATUS DA CONTA</span><h1 class="auth-title">${title}</h1><div class="auth-status">${esc(text)}</div><button class="auth-secondary" id="auth-logout">Sair</button></section></div>`;
   document.getElementById("auth-logout").onclick=()=>client.auth.signOut().finally(()=>location.reload());
 }
-window.addEventListener("pagehide",()=>{try{
-  const uid=window.PRFCLOUD?.profile?.id||"";
-  const raw=localStorage.getItem("prfJucaStudyV5");
-  const owner=localStorage.getItem("prfJucaStudyV5:ownerUserId")||"";
-  if(uid && owner===uid && raw && !localStorage.getItem("prfJucaStudyV5:pendingCloud")){
-    localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({userId:uid,state:JSON.parse(raw),savedAt:Date.now()}));
-  }
-}catch(e){}});
+// Não criar pendência de nuvem no fechamento/recarregamento da página.
+// O fechamento não representa uma alteração de dados. Reenviar o cache local
+// nesse momento poderia ressuscitar itens excluídos em outro dispositivo.
 window.PRFCLOUD={
   client:null,profile:null,remoteState:null,
   async loadState(){return window.PRFCLOUD.remoteState},async refreshState(){const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");return getStudyState(uid)},
