@@ -1040,39 +1040,11 @@ async function bootCloudApp(){
       db.settings?.examDate
     );
     if(remote&&typeof remote==="object"&&!Array.isArray(remote)){
-      // A nuvem é a fonte oficial. Se este mesmo usuário tiver um cache local
-      // comprovadamente mais rico (legado criado antes da sincronização), fazemos
-      // uma união por ID para não perder registros antigos que ainda não chegaram
-      // à nuvem. Depois disso, a nuvem volta a ser a fonte de verdade.
-      const localSnapshot=hasLocal?JSON.parse(localStorage.getItem(KEY)||"null"):null;
-      const localRecords=Array.isArray(localSnapshot?.records)?localSnapshot.records:[];
-      const localFlashcards=Array.isArray(localSnapshot?.flashcards)?localSnapshot.flashcards:[];
-      const remoteRecords=Array.isArray(remote.records)?remote.records:[];
-      const remoteFlashcards=Array.isArray(remote.flashcards)?remote.flashcards:[];
-      const needsLegacyMerge=localOwner===uid && localSnapshot && (
-        localRecords.length>remoteRecords.length || localFlashcards.length>remoteFlashcards.length ||
-        (Array.isArray(localSnapshot.questionRecords)&&localSnapshot.questionRecords.length>(Array.isArray(remote.questionRecords)?remote.questionRecords.length:0))
-      );
-      if(needsLegacyMerge){
-        const mergeById=(a,b)=>{
-          const m=new Map((a||[]).map(x=>[String(x.id),x]));
-          (b||[]).forEach(x=>{if(!m.has(String(x.id)))m.set(String(x.id),x)});
-          return [...m.values()];
-        };
-        const merged={...remote,
-          records:mergeById(remoteRecords,localRecords),
-          flashcards:mergeById(remoteFlashcards,localFlashcards),
-          questionRecords:mergeById(remote.questionRecords||[],localSnapshot.questionRecords||[]),
-          topics:{...(remote.topics||{}),...(localSnapshot.topics||{})},
-          contestTopics:{...(localSnapshot.contestTopics||{}),...(remote.contestTopics||{})}
-        };
-        db=merged;
-        await window.PRFCLOUD.saveState(db);
-        window.__prfCloudStateSeenAt=Date.now();
-      }else{
-        db=remote;
-        window.__prfCloudStateSeenAt=Date.parse(window.PRFCLOUD?.remoteStateUpdatedAt||"")||Date.now();
-      }
+      // A nuvem é a fonte oficial. Nunca fazemos união automática por quantidade
+      // com o cache local: isso poderia ressuscitar um flashcard que o usuário
+      // acabou de excluir em outro dispositivo.
+      db=remote;
+      window.__prfCloudStateSeenAt=Date.parse(window.PRFCLOUD?.remoteStateUpdatedAt||"")||Date.now();
       if(db.timer){timer={...timer,...db.timer};localStorage.setItem(TKEY,JSON.stringify(timer))}
       localStorage.setItem(KEY,JSON.stringify(db));
       localStorage.setItem(KEY+":ownerUserId",uid);
