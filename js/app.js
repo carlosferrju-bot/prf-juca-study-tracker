@@ -37,6 +37,7 @@ function loadDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x
 function saveDB(){
   try{
     localStorage.setItem(KEY,JSON.stringify(db));
+    if(window.PRFCLOUD?.profile?.id) localStorage.setItem(KEY+":ownerUserId",window.PRFCLOUD.profile.id);
   }catch(e){
     console.error("JUCA MENTOR: falha ao salvar localmente",e);
     throw new Error("Não foi possível salvar o registro neste navegador.");
@@ -987,14 +988,32 @@ async function bootCloudApp(){
       (rows||[]).forEach(x=>{window.PRF_CUSTOM_EDITAIS[x.id]={...x,custom:true}});
     }
     const remote=await window.PRFCLOUD.loadState();
-    const hasLocal=Array.isArray(db.records)&&db.records.length||Array.isArray(db.flashcards)&&db.flashcards.length||Object.keys(db.topics||{}).length>0||db.settings.examDate;
+    const uid=window.PRFCLOUD?.profile?.id||"";
+    const localOwner=localStorage.getItem(KEY+":ownerUserId")||"";
+    const hasLocal=localOwner===uid && (
+      (Array.isArray(db.records)&&db.records.length) ||
+      (Array.isArray(db.flashcards)&&db.flashcards.length) ||
+      Object.keys(db.topics||{}).length>0 ||
+      db.settings?.examDate
+    );
     if(remote&&remote.settings&&Array.isArray(remote.records)){
+      // A nuvem é a fonte oficial da conta. O cache local só é atualizado
+      // depois de identificarmos o usuário autenticado.
       db=remote;
       if(remote.timer){timer={...timer,...remote.timer};localStorage.setItem(TKEY,JSON.stringify(timer))}
       localStorage.setItem(KEY,JSON.stringify(db));
+      localStorage.setItem(KEY+":ownerUserId",uid);
     }else if(hasLocal){
+      // Só migrar cache local se ele pertencer explicitamente à mesma conta.
       db.timer=timer;
       await window.PRFCLOUD.saveState(db);
+      localStorage.setItem(KEY+":ownerUserId",uid);
+    }else{
+      // Conta nova neste aparelho: nunca enviar dados que pertencem a outra conta.
+      db={settings:{...defaults,contestId:"prf"},records:[],questionRecords:[],topics:{},contestTopics:{},flashcards:[]};
+      activateContest("prf",false);
+      localStorage.setItem(KEY,JSON.stringify(db));
+      localStorage.setItem(KEY+":ownerUserId",uid);
     }
   }catch(e){console.error("PRF JUCA cloud bootstrap",e)}
   document.body.classList.remove("auth-mode");
