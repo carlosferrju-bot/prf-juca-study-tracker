@@ -996,7 +996,7 @@ async function bootCloudApp(){
       Object.keys(db.topics||{}).length>0 ||
       db.settings?.examDate
     );
-    if(remote&&remote.settings&&Array.isArray(remote.records)){
+    if(remote&&typeof remote==="object"&&!Array.isArray(remote)){
       // A nuvem é a fonte oficial da conta. O cache local só é atualizado
       // depois de identificarmos o usuário autenticado.
       db=remote;
@@ -1009,11 +1009,27 @@ async function bootCloudApp(){
       await window.PRFCLOUD.saveState(db);
       localStorage.setItem(KEY+":ownerUserId",uid);
     }else{
-      // Conta nova neste aparelho: nunca enviar dados que pertencem a outra conta.
+      // Não existe estado remoto para esta conta. Só podemos recuperar um
+      // cache local se ele estiver comprovadamente vinculado ao mesmo usuário.
+      // Caso contrário, começamos um estado novo e o registramos imediatamente
+      // na nuvem para que a conta passe a ter uma fonte persistente própria.
       db={settings:{...defaults,contestId:"prf"},records:[],questionRecords:[],topics:{},contestTopics:{},flashcards:[]};
       activateContest("prf",false);
+      if(hasLocal){
+        try{
+          const localSnapshot=JSON.parse(localStorage.getItem(KEY)||"null");
+          if(localSnapshot?.settings&&Array.isArray(localSnapshot.records)){
+            db=localSnapshot;
+            db.topics=db.topics||{};
+            db.flashcards=Array.isArray(db.flashcards)?db.flashcards:[];
+            db.questionRecords=Array.isArray(db.questionRecords)?db.questionRecords:[];
+            db.contestTopics=db.contestTopics||{};
+          }
+        }catch{}
+      }
       localStorage.setItem(KEY,JSON.stringify(db));
       localStorage.setItem(KEY+":ownerUserId",uid);
+      await window.PRFCLOUD.saveState(db);
     }
   }catch(e){console.error("PRF JUCA cloud bootstrap",e)}
   document.body.classList.remove("auth-mode");
