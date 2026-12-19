@@ -332,7 +332,11 @@ async function saveStudyState(state,attempt=0){
   return r.data?.[0]||payload;
 }
 function queueCloudSave(state){
-  try{localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({state,savedAt:Date.now()}))}catch(e){}
+  try{
+    const uid=window.PRFCLOUD?.profile?.id||"";
+    localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({userId:uid,state,savedAt:Date.now()}));
+    if(uid)localStorage.setItem("prfJucaStudyV5:ownerUserId",uid);
+  }catch(e){}
   clearTimeout(window.__prfCloudSaveTimer);
   window.__prfCloudSaveTimer=setTimeout(()=>saveStudyState(state).catch(err=>console.error("[PRF JUCA CLOUD SAVE]",err)),650);
 }
@@ -341,11 +345,18 @@ async function flushPendingCloud(remoteSnapshot=null){
     const raw=localStorage.getItem("prfJucaStudyV5:pendingCloud");
     if(!raw)return null;
     const parsed=JSON.parse(raw);
+    const currentUid=window.PRFCLOUD?.profile?.id||"";
+    const pendingUid=String(parsed?.userId||"");
     const pending=parsed?.state||parsed;
     const pendingAt=Number(parsed?.savedAt)||0;
     const remoteAt=Date.parse(remoteSnapshot?.updated_at||"")||0;
-    // Cada dispositivo mantém seu próprio localStorage. Um estado local antigo
-    // nunca pode sobrescrever o estado mais novo já salvo na nuvem.
+    // O estado pendente é vinculado à conta que o criou. Nunca reutilizar
+    // pendência/localStorage de outra conta no mesmo aparelho.
+    if(!currentUid || (pendingUid && pendingUid!==currentUid)){
+      localStorage.removeItem("prfJucaStudyV5:pendingCloud");
+      return null;
+    }
+    // Um estado local antigo nunca pode sobrescrever o estado mais novo já salvo na nuvem.
     if(remoteSnapshot?.state && remoteAt>=pendingAt){
       localStorage.removeItem("prfJucaStudyV5:pendingCloud");
       return null;
@@ -365,8 +376,10 @@ async function hydrateSession(){
   const snap=await getStudyState(user.id);
   window.PRFCLOUD.profile=profile;
   const pending=await flushPendingCloud(snap);
-window.PRFCLOUD.remoteState=pending||snap?.state||null;
-if(pending) try{localStorage.setItem("prfJucaStudyV5",JSON.stringify(pending))}catch(e){}
+  window.PRFCLOUD.remoteState=pending||snap?.state||null;
+  // A partir daqui o cache local passa a ser explicitamente da conta autenticada.
+  try{localStorage.setItem("prfJucaStudyV5:ownerUserId",user.id)}catch(e){}
+  if(pending) try{localStorage.setItem("prfJucaStudyV5",JSON.stringify(pending))}catch(e){}
 window.PRFCLOUD_READY=true;document.body.classList.remove("auth-mode");
   window.dispatchEvent(new CustomEvent("prf-auth-ready"));
 }
@@ -376,9 +389,11 @@ function showBlockedState(profile){
   document.getElementById("auth-logout").onclick=()=>client.auth.signOut().finally(()=>location.reload());
 }
 window.addEventListener("pagehide",()=>{try{
+  const uid=window.PRFCLOUD?.profile?.id||"";
   const raw=localStorage.getItem("prfJucaStudyV5");
-  if(raw && !localStorage.getItem("prfJucaStudyV5:pendingCloud")){
-    localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({state:JSON.parse(raw),savedAt:Date.now()}));
+  const owner=localStorage.getItem("prfJucaStudyV5:ownerUserId")||"";
+  if(uid && owner===uid && raw && !localStorage.getItem("prfJucaStudyV5:pendingCloud")){
+    localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({userId:uid,state:JSON.parse(raw),savedAt:Date.now()}));
   }
 }catch(e){}});
 window.PRFCLOUD={
