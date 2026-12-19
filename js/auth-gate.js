@@ -332,15 +332,24 @@ async function saveStudyState(state,attempt=0){
   return r.data?.[0]||payload;
 }
 function queueCloudSave(state){
-  try{localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify(state))}catch(e){}
+  try{localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({state,savedAt:Date.now()}))}catch(e){}
   clearTimeout(window.__prfCloudSaveTimer);
   window.__prfCloudSaveTimer=setTimeout(()=>saveStudyState(state).catch(err=>console.error("[PRF JUCA CLOUD SAVE]",err)),650);
 }
-async function flushPendingCloud(){
+async function flushPendingCloud(remoteSnapshot=null){
   try{
     const raw=localStorage.getItem("prfJucaStudyV5:pendingCloud");
     if(!raw)return null;
-    const pending=JSON.parse(raw);
+    const parsed=JSON.parse(raw);
+    const pending=parsed?.state||parsed;
+    const pendingAt=Number(parsed?.savedAt)||0;
+    const remoteAt=Date.parse(remoteSnapshot?.updated_at||"")||0;
+    // Cada dispositivo mantém seu próprio localStorage. Um estado local antigo
+    // nunca pode sobrescrever o estado mais novo já salvo na nuvem.
+    if(remoteSnapshot?.state && remoteAt>=pendingAt){
+      localStorage.removeItem("prfJucaStudyV5:pendingCloud");
+      return null;
+    }
     await saveStudyState(pending);
     return pending;
   }catch(e){console.error("[PRF JUCA CLOUD FLUSH]",e);return null}
@@ -354,7 +363,8 @@ async function hydrateSession(){
     showBlockedState(profile);return;
   }
   const snap=await getStudyState(user.id);
-  window.PRFCLOUD.profile=profile;const pending=await flushPendingCloud();
+  window.PRFCLOUD.profile=profile;
+  const pending=await flushPendingCloud(snap);
 window.PRFCLOUD.remoteState=pending||snap?.state||null;
 if(pending) try{localStorage.setItem("prfJucaStudyV5",JSON.stringify(pending))}catch(e){}
 window.PRFCLOUD_READY=true;document.body.classList.remove("auth-mode");
@@ -365,7 +375,12 @@ function showBlockedState(profile){
   const [title,text]=labels[profile.status]||labels.pending;document.getElementById("app").innerHTML=`<div class="auth-wrap"><section class="auth-card"><div class="auth-brand"><img src="/assets/juca-mentor.webp" alt="Juca Mentor"><div><strong>PRF JUCA</strong><span>Central de Aprovação</span></div></div><span class="auth-kicker">STATUS DA CONTA</span><h1 class="auth-title">${title}</h1><div class="auth-status">${esc(text)}</div><button class="auth-secondary" id="auth-logout">Sair</button></section></div>`;
   document.getElementById("auth-logout").onclick=()=>client.auth.signOut().finally(()=>location.reload());
 }
-window.addEventListener("pagehide",()=>{try{const raw=localStorage.getItem("prfJucaStudyV5");if(raw)localStorage.setItem("prfJucaStudyV5:pendingCloud",raw)}catch(e){}});
+window.addEventListener("pagehide",()=>{try{
+  const raw=localStorage.getItem("prfJucaStudyV5");
+  if(raw && !localStorage.getItem("prfJucaStudyV5:pendingCloud")){
+    localStorage.setItem("prfJucaStudyV5:pendingCloud",JSON.stringify({state:JSON.parse(raw),savedAt:Date.now()}));
+  }
+}catch(e){}});
 window.PRFCLOUD={
   client:null,profile:null,remoteState:null,
   async loadState(){return window.PRFCLOUD.remoteState},async refreshState(){const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");return getStudyState(uid)},
