@@ -319,11 +319,11 @@ async function getStudyState(userId){
   const {data,error}=await client.from("study_state").select("state,updated_at").eq("user_id",userId).limit(1);
   if(error)throw error;return data?.[0]||null;
 }
-async function saveStudyState(state,attempt=0){
+async function saveStudyState(state,attempt=0,options={}){
   const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");
   // Proteção contra perda de dados: um estado vazio/local não pode sobrescrever
   // um estado remoto já preenchido durante a hidratação ou troca de dispositivo.
-  if(!window.__prfAllowDestructiveCloudSave){
+  if(!options.allowShrink && !window.__prfAllowDestructiveCloudSave){
     try{
       const current=await getStudyState(uid);
       const remote=current?.state||null;
@@ -342,7 +342,7 @@ async function saveStudyState(state,attempt=0){
   const payload={user_id:uid,state,updated_at:new Date().toISOString()};
   const r=await client.from("study_state").upsert(payload,{onConflict:"user_id"}).select();
   if(r.error){
-    if(attempt<3){await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));return saveStudyState(state,attempt+1)}
+    if(attempt<3){await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));return saveStudyState(state,attempt+1,options)}
     throw r.error;
   }
   window.PRFCLOUD.remoteState=state;
@@ -424,7 +424,7 @@ window.addEventListener("pagehide",()=>{try{
 window.PRFCLOUD={
   client:null,profile:null,remoteState:null,
   async loadState(){return window.PRFCLOUD.remoteState},async refreshState(){const uid=window.PRFCLOUD?.profile?.id;if(!uid)throw new Error("Sessão não encontrada.");return getStudyState(uid)},
-  async saveState(state){return saveStudyState(state)},
+  async saveState(state,options={}){return saveStudyState(state,0,options)},
   scheduleSave(state){queueCloudSave(state)},
   async listProfiles(){const r=await client.from("profiles").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;return r.data||[]},
   async listAllStudyStates(){const r=await client.from("study_state").select("user_id,state,updated_at");if(r.error)throw r.error;return r.data||[]},
