@@ -145,25 +145,10 @@ const cloud=window.PRFCLOUD?.profile;
 // O shell é criado uma única vez. As páginas são trocadas dentro de #page.
 // Isso preserva modais/editores e o cronômetro que estão montados diretamente no body.
 if(document.querySelector(".app")&&document.getElementById("page")){
-  const nav=$(".nav");
-  if(nav&&!nav.__jucaNavBound){
-    nav.__jucaNavBound=true;
-    nav.addEventListener("click",e=>{
-      const b=e.target.closest?.("[data-nav]");
-      if(!b||!nav.contains(b))return;
-      e.preventDefault();
-      e.stopPropagation();
-      const next=b.dataset.nav;
-      if(!next)return;
-      view=next;
-      render();
-    });
-  }
   $(".nav [data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===view));
   return;
 }
 document.body.innerHTML='<div class="app"><aside class="sidebar"><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados sincronizados na nuvem</div></aside><main class="main"><header class="topbar"><div></div><div class="top-actions"><span class="cloud-session">☁ '+esc(cloud?.name||cloud?.email||"")+'</span><button class="btn" data-nav="config">⚙ Metas</button><button class="btn" data-action="cloud-signout">Sair</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
-$$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
 }
 
 let siteMedia={};
@@ -320,7 +305,26 @@ c.innerHTML='<div class="hero"><div class="hero-copy"><span class="eyebrow">CENT
 '<div class="grid2"><section class="panel"><div class="panel-head"><div><span class="section-kicker">PRÓXIMA AÇÃO</span><h2>Onde atacar agora</h2></div></div><div class="action-list">'+priority.map((s,i)=>'<div class="action-card"><div><span class="num">'+(i+1)+'</span><div><strong>'+esc(s.name)+'</strong><small>Peso estratégico '+s.strategicWeight+' · '+s.topics.length+' tópicos</small></div></div><button class="btn btn-sm" data-nav="plano">Estudar</button></div>').join("")+'</div></section><section class="panel"><div class="panel-head"><div><span class="section-kicker">HISTÓRICO</span><h2>Últimos registros</h2></div><button class="link" data-nav="registro">Ver todos →</button></div><div class="recent">'+(recent.length?recent.map(r=>'<div class="recent-row"><time>'+dateBR(r.date)+'</time><span>'+esc(sub(r.s)?.name||r.s)+'</span><b>'+moneyTime(Number(r.seconds||0)/60)+'</b></div>').join(""):'<div class="empty">Seu histórico aparecerá aqui.</div>')+'</div></section></div>';
 bindNav(c)}
 
-function bindNav(c){$$("[data-nav]",c).forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()})}
+function navigate(next){
+  const target=String(next||"").trim();
+  if(!target||target===view)return;
+  view=target;
+  render();
+}
+if(!window.__jucaGlobalNavBound){
+  window.__jucaGlobalNavBound=true;
+  document.addEventListener("click",e=>{
+    const b=e.target.closest?.("[data-nav]");
+    if(!b)return;
+    const app=b.closest?.(".app");
+    if(!app)return;
+    if(b.closest?.(".j5-modal,.j5-editor-modal,.flash-editor-backdrop,.f2-editor-backdrop,.j5-study-modal,.j5-review-settings"))return;
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(b.dataset.nav);
+  },true);
+}
+function bindNav(c){return c}
 function field(label,html,full=false){return '<div class="field'+(full?" full":"")+'"><label>'+label+'</label>'+html+'</div>'}
 function registro(c){
 const rows=[...db.records].sort((a,b)=>b.createdAt-a.createdAt);
