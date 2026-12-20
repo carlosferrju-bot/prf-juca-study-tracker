@@ -145,6 +145,20 @@ const cloud=window.PRFCLOUD?.profile;
 // O shell é criado uma única vez. As páginas são trocadas dentro de #page.
 // Isso preserva modais/editores e o cronômetro que estão montados diretamente no body.
 if(document.querySelector(".app")&&document.getElementById("page")){
+  const nav=$(".nav");
+  if(nav&&!nav.__jucaNavBound){
+    nav.__jucaNavBound=true;
+    nav.addEventListener("click",e=>{
+      const b=e.target.closest?.("[data-nav]");
+      if(!b||!nav.contains(b))return;
+      e.preventDefault();
+      e.stopPropagation();
+      const next=b.dataset.nav;
+      if(!next)return;
+      view=next;
+      render();
+    });
+  }
   $(".nav [data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===view));
   return;
 }
