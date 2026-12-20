@@ -226,7 +226,14 @@ function media(c){
       siteMedia=j.media||siteMedia;applySiteMedia();toast("Imagem enviada com sucesso.");media(c);
     }catch(e){toast(e?.message||"Não foi possível enviar a imagem.");btn.disabled=false;btn.textContent="Enviar imagem";}
   });
-  // Selecionar um arquivo já inicia o envio; isso evita depender de um segundo clique e torna o fluxo mais confiável em navegadores com bloqueio de foco.\n  c.querySelectorAll("[data-media-file]").forEach(input=>input.onchange=()=>{\n    const slot=input.dataset.mediaFile,btn=c.querySelector("[data-media-upload=\""+slot+"\"]");\n    if(input.files?.[0]&&btn&&!btn.disabled) btn.click();\n  });\n  applySiteMedia();\n}\nfunction admin(c){
+  // Selecionar um arquivo já inicia o envio.
+  c.querySelectorAll("[data-media-file]").forEach(input=>input.onchange=()=>{
+    const slot=input.dataset.mediaFile,btn=c.querySelector("[data-media-upload=\""+slot+"\"]");
+    if(input.files?.[0]&&btn&&!btn.disabled) btn.click();
+  });
+  applySiteMedia();
+}
+function admin(c){
   const me=window.PRFCLOUD?.profile;
   if(me?.role!=="admin"){c.innerHTML='<section class="section-card"><h2>Acesso restrito</h2><p class="muted">Esta área é exclusiva do administrador.</p></section>';return}
   c.innerHTML='<section class="section-card admin-head"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h2>Gerenciar acessos</h2><p class="muted">Aprove, negue ou bloqueie usuários do PRF JUCA. Os dados de cada estudante permanecem separados por conta.</p></div><button class="btn" data-admin-refresh>Atualizar</button></section><div class="admin-grid" id="admin-grid"><div class="empty">Carregando usuários...</div></div>';
