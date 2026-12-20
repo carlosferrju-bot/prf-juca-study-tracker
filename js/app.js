@@ -212,8 +212,9 @@ function media(c){
     {id:"banner",name:"Banner promocional",desc:"Arte para divulgação, personagens, campanhas e chamadas do JUCA.",accept:"image/*"}
   ];
   c.innerHTML='<div class="page-head"><div><span class="eyebrow">ADMINISTRAÇÃO</span><h1>Mídia do site</h1><p>Envie imagens e escolha onde elas aparecerão na plataforma. Esta área só aparece para administradores.</p></div></div><section class="media-admin-grid">'+slots.map(s=>'<article class="media-admin-card"><div class="media-admin-preview '+(siteMedia[s.id]?'filled':'')+'">'+(siteMedia[s.id]?'<img src="'+esc(siteMedia[s.id])+'" alt="'+esc(s.name)+'">':'<span>Sem imagem</span>')+'</div><div class="media-admin-body"><span class="section-kicker">'+esc(s.id)+'</span><h2>'+esc(s.name)+'</h2><p>'+esc(s.desc)+'</p><input type="file" accept="'+s.accept+'" data-media-file="'+s.id+'"><button class="btn btn-primary" data-media-upload="'+s.id+'">Enviar imagem</button></div></article>').join("")+'</section><section class="panel media-help"><div class="panel-head"><div><span class="section-kicker">RECOMENDAÇÕES</span><h2>Área de mídia</h2></div></div><p class="muted">Use PNG, JPG, WEBP ou GIF. Para banners, prefira imagens horizontais; para personagens, PNG com fundo transparente funciona melhor.</p><p class="muted">As imagens são armazenadas no Vercel Blob e carregadas pelo site através da CDN.</p></section>';
-  c.querySelectorAll("[data-media-upload]").forEach(btn=>btn.onclick=async()=>{
-    const slot=btn.dataset.mediaUpload,file=c.querySelector('[data-media-file="'+slot+'"]')?.files?.[0];
+  const uploadMedia=async(btn,input)=>{
+    const slot=btn.dataset.mediaUpload;
+    const file=input?.files?.[0];
     if(!file)return toast("Selecione uma imagem primeiro.");
     if(!file.type.startsWith("image/"))return toast("Envie somente imagens.");
     if(file.size>10*1024*1024)return toast("A imagem deve ter no máximo 10 MB.");
@@ -225,11 +226,11 @@ function media(c){
       if(!r.ok)throw new Error(j.error||"Falha no upload.");
       siteMedia=j.media||siteMedia;applySiteMedia();toast("Imagem enviada com sucesso.");media(c);
     }catch(e){toast(e?.message||"Não foi possível enviar a imagem.");btn.disabled=false;btn.textContent="Enviar imagem";}
-  });
-  // Selecionar um arquivo já inicia o envio.
-  c.querySelectorAll("[data-media-file]").forEach(input=>input.onchange=()=>{
-    const slot=input.dataset.mediaFile,btn=c.querySelector("[data-media-upload=\""+slot+"\"]");
-    if(input.files?.[0]&&btn&&!btn.disabled) btn.click();
+  };
+  c.querySelectorAll("[data-media-upload]").forEach(btn=>btn.onclick=()=>{
+    const card=btn.closest(".media-admin-card");
+    const input=card?.querySelector('input[type="file"][data-media-file]');
+    uploadMedia(btn,input);
   });
   applySiteMedia();
 }
