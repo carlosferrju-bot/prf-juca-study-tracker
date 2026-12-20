@@ -145,10 +145,12 @@ const cloud=window.PRFCLOUD?.profile;
 // O shell é criado uma única vez. As páginas são trocadas dentro de #page.
 // Isso preserva modais/editores e o cronômetro que estão montados diretamente no body.
 if(document.querySelector(".app")&&document.getElementById("page")){
+  bindShellNav();
   $(".nav [data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===view));
   return;
 }
 document.body.innerHTML='<div class="app"><aside class="sidebar"><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados sincronizados na nuvem</div></aside><main class="main"><header class="topbar"><div></div><div class="top-actions"><span class="cloud-session">☁ '+esc(cloud?.name||cloud?.email||"")+'</span><button class="btn" data-nav="config">⚙ Metas</button><button class="btn" data-action="cloud-signout">Sair</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
+bindShellNav();
 }
 
 let siteMedia={};
@@ -311,20 +313,30 @@ function navigate(next){
   view=target;
   render();
 }
-if(!window.__jucaGlobalNavBound){
-  window.__jucaGlobalNavBound=true;
-  document.addEventListener("click",e=>{
+function bindShellNav(){
+  const nav=$(".nav");
+  if(!nav||nav.__jucaNavBound)return;
+  nav.__jucaNavBound=true;
+  nav.addEventListener("click",e=>{
     const b=e.target.closest?.("[data-nav]");
-    if(!b)return;
-    const app=b.closest?.(".app");
-    if(!app)return;
-    if(b.closest?.(".j5-modal,.j5-editor-modal,.flash-editor-backdrop,.f2-editor-backdrop,.j5-study-modal,.j5-review-settings"))return;
+    if(!b||!nav.contains(b))return;
     e.preventDefault();
     e.stopPropagation();
     navigate(b.dataset.nav);
-  },true);
+  });
 }
-function bindNav(c){return c}
+function bindNav(c){
+  if(!c)return;
+  $("[data-nav]",c).forEach(b=>{
+    if(b.__jucaNavBound)return;
+    b.__jucaNavBound=true;
+    b.addEventListener("click",e=>{
+      e.preventDefault();
+      e.stopPropagation();
+      navigate(b.dataset.nav);
+    });
+  });
+}
 function field(label,html,full=false){return '<div class="field'+(full?" full":"")+'"><label>'+label+'</label>'+html+'</div>'}
 function registro(c){
 const rows=[...db.records].sort((a,b)=>b.createdAt-a.createdAt);
