@@ -147,7 +147,10 @@ const oldTimerRoot=document.getElementById("timer-root");
 const oldModalRoot=document.getElementById("modal-root");
 const preserveModal=!!oldModalRoot?.firstElementChild;
 document.body.innerHTML='<div class="app"><aside class="sidebar"><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados sincronizados na nuvem</div></aside><main class="main"><header class="topbar"><div></div><div class="top-actions"><span class="cloud-session">☁ '+esc(cloud?.name||cloud?.email||"")+'</span><button class="btn" data-nav="config">⚙ Metas</button><button class="btn" data-action="cloud-signout">Sair</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
-$$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
+const app=document.querySelector(".app");
+if(oldTimerRoot&&app)app.appendChild(oldTimerRoot);
+if(oldModalRoot&&app)app.appendChild(oldModalRoot);
+$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
 }
 
 let siteMedia={};
