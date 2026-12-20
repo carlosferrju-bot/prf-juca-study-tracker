@@ -142,6 +142,10 @@ function navItems(){
 }
 function renderShell(){
 const cloud=window.PRFCLOUD?.profile;
+// Preserve overlays already open while the SPA re-renders a page.
+const oldTimerRoot=document.getElementById("timer-root");
+const oldModalRoot=document.getElementById("modal-root");
+const preserveModal=!!oldModalRoot?.firstElementChild;
 document.body.innerHTML='<div class="app"><aside class="sidebar"><nav class="nav">'+navItems().map(n=>'<button class="'+(view===n[0]?"active":"")+'" data-nav="'+n[0]+'"><span class="ico">'+n[2]+'</span><span>'+n[1]+'</span></button>').join("")+'</nav><div class="sidebar-bottom"><span class="online"></span>Dados sincronizados na nuvem</div></aside><main class="main"><header class="topbar"><div></div><div class="top-actions"><span class="cloud-session">☁ '+esc(cloud?.name||cloud?.email||"")+'</span><button class="btn" data-nav="config">⚙ Metas</button><button class="btn" data-action="cloud-signout">Sair</button><button class="btn btn-primary" data-action="timer-open">◷ Cronômetro</button></div></header><section id="page"></section></main><div id="timer-root"></div><div id="modal-root"></div></div>';
 $$("[data-nav]").forEach(b=>b.onclick=()=>{view=b.dataset.nav;render()});
 }
@@ -287,7 +291,7 @@ function editaisAdmin(c){
   });
 }
 function slug(v){return String(v||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)}
-function render(){renderShell();if(view==="flashcards"&&window.renderFlashcardsV3){window.renderFlashcardsV3($("#page"))}else{({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media,"editais-admin":editaisAdmin}[view]||dashboard)($("#page"))}applySiteMedia();renderTimer();if(modal)openModal(modal)}
+function render(){renderShell();if(view==="flashcards"&&window.renderFlashcardsV3){window.renderFlashcardsV3($("#page"))}else{({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media,"editais-admin":editaisAdmin}[view]||dashboard)($("#page"))}applySiteMedia();renderTimer();if(modal&&!window.__jucaPreservedModal)openModal(modal);window.__jucaPreservedModal=false}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
 const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
