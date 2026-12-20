@@ -192,7 +192,10 @@ function applySiteMedia(){
     if(app){app.style.position="";app.style.zIndex="";app.style.background="";}
   }
   const hero=$("#page .hero-visual img");
-  if(hero&&siteMedia.hero) hero.src=siteMedia.hero;
+  // O personagem principal do Dashboard usa sempre o asset oficial de alta
+  // qualidade. A mídia administrável não substitui esta imagem, evitando que
+  // um upload comprimido/pequeno deixe o Juca desfocado.
+  if(hero) hero.src="/assets/juca-mentor.webp";
   const banner=$("#page .site-promo");
   if(banner&&siteMedia.banner){
     banner.style.backgroundImage="linear-gradient(90deg,rgba(3,12,24,.96),rgba(3,12,24,.48)),url(\""+siteMedia.banner+"\")";
@@ -314,22 +317,41 @@ function navigate(next){
   render();
 }
 function bindShellNav(){
-  const nav=$(".nav");
-  if(!nav||nav.__jucaNavBound)return;
-  nav.__jucaNavBound=true;
-  nav.addEventListener("click",e=>{
-    const b=e.target.closest?.("[data-nav]");
-    if(!b||!nav.contains(b))return;
+  // Navegação global em fase de captura: nenhuma página/componente pode
+  // bloquear acidentalmente os botões da barra lateral.
+  if(window.__jucaGlobalNavBound)return;
+  window.__jucaGlobalNavBound=true;
+  document.addEventListener("click",e=>{
+    const b=e.target?.closest?.("[data-nav]");
+    if(!b)return;
+    const target=String(b.dataset.nav||"").trim();
+    if(!target)return;
     e.preventDefault();
     e.stopPropagation();
-    navigate(b.dataset.nav);
-  });
+    navigate(target);
+  },true);
+  // Reforço direto nos botões do shell para manter a navegação funcional
+  // mesmo se algum componente interno instalar listeners próprios.
+  const nav=$(".nav");
+  if(nav){
+    nav.querySelectorAll("[data-nav]").forEach(b=>{
+      if(b.__jucaDirectNavBound)return;
+      b.__jucaDirectNavBound=true;
+      b.addEventListener("click",e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        navigate(b.dataset.nav);
+      });
+    });
+  }
 }
 function bindNav(c){
+  // A delegação global acima atende também os botões internos das páginas.
+  // Mantemos este ponto de ligação por compatibilidade com componentes antigos.
   if(!c)return;
-  $("[data-nav]",c).forEach(b=>{
-    if(b.__jucaNavBound)return;
-    b.__jucaNavBound=true;
+  c.querySelectorAll("[data-nav]").forEach(b=>{
+    if(b.__jucaDirectNavBound)return;
+    b.__jucaDirectNavBound=true;
     b.addEventListener("click",e=>{
       e.preventDefault();
       e.stopPropagation();
