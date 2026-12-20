@@ -1011,6 +1011,7 @@ function openModal(){if(modal==="edit")renderModal();else if(modal?.type==="flas
 function scrollTimer(){const el=$("#study-timer");if(el){timer.minimized=false;saveTimer();renderTimer()}}
 function toast(msg){const old=$(".toast");old?.remove();const d=document.createElement("div");d.className="toast";d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();scrollTimer()}});
+document.addEventListener("click",e=>{const b=e.target.closest?.("[data-nav]");if(!b)return;if(b.closest(".modal"))return;e.preventDefault();e.stopPropagation();const next=b.dataset.nav;if(!next||next===view)return;view=next;render()},true);
 document.addEventListener("click",e=>{
   const timerControl=e.target.closest?.("[data-timer]");
   if(timerControl && document.getElementById("study-timer")?.contains(timerControl)){
