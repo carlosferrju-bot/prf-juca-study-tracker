@@ -220,4 +220,4 @@ body{background:radial-gradient(circle at 70% 8%,rgba(0,113,190,.12),transparent
  #page.performance-page .perf-tabs{width:100%!important;overflow:auto!important}
 }
 
-.perf-neon-label{fill:#ffffff;stroke:#ffd000;stroke-width:1.8px;paint-order:stroke;filter:url(#perfNeonGlow);font-size:11px;font-weight:800;letter-spacing:.2px}
+.perf-neon-label{fill:#ffd000;stroke:#061522;stroke-width:4px;paint-order:stroke;filter:none;font-size:12px;font-weight:900;letter-spacing:.15px}
