@@ -797,27 +797,31 @@ function desempenho(c){
     const sec=records.filter(r=>String(r.date||"").startsWith(key)).reduce((n,r)=>n+Number(r.seconds||0),0);
     months.push({key,label,sec});
   }
-  // Evolução de desempenho: usa o aproveitamento REAL das questões por mês.
-  // O indicador anterior usava a variação de horas estudadas e o gráfico tinha
-  // coordenadas fixas, por isso o "+0%" não refletia o desempenho.
+  // Evolução de desempenho = índice composto de ESTUDO + QUESTÕES.
+  // Peso: 50% tempo líquido estudado + 50% quantidade de questões resolvidas.
+  // Não usa aproveitamento/acertos para este gráfico.
   const monthPerformance=months.map(m=>{
     const rows=questionRecords.filter(r=>String(r.date||"").startsWith(m.key));
-    const total=rows.reduce((n,r)=>n+Number(r.total||0),0);
-    const correct=rows.reduce((n,r)=>n+Math.min(Number(r.correct||0),Number(r.total||0)),0);
-    return {...m,totalQuestions:total,correctQuestions:correct,rate:total?correct/total*100:null};
+    const totalQuestions=rows.reduce((n,r)=>n+Number(r.total||0),0);
+    return {...m,totalQuestions};
   });
-  const validRates=monthPerformance.filter(x=>x.rate!==null);
-  const currentPerf=validRates.length?validRates[validRates.length-1].rate:null;
-  const previousPerf=validRates.length>1?validRates[validRates.length-2].rate:null;
+  const maxSec=Math.max(1,...monthPerformance.map(m=>m.sec));
+  const maxQuestions=Math.max(1,...monthPerformance.map(m=>m.totalQuestions));
+  monthPerformance.forEach(m=>{
+    m.timeScore=m.sec/maxSec*100;
+    m.questionScore=m.totalQuestions/maxQuestions*100;
+    m.rate=(m.timeScore+m.questionScore)/2;
+  });
+  const validPerformance=monthPerformance.filter(m=>m.sec>0||m.totalQuestions>0);
+  const currentPerf=validPerformance.length?validPerformance[validPerformance.length-1].rate:null;
+  const previousPerf=validPerformance.length>1?validPerformance[validPerformance.length-2].rate:null;
   const trend=currentPerf!==null&&previousPerf!==null?Math.round(currentPerf-previousPerf):null;
   const maxMonth=Math.max(1,...months.map(x=>x.sec));
-  // Variação de tempo estudado (KPI superior) é diferente da evolução de
-  // aproveitamento das questões (gráfico). Nunca exibir null/NaN.
   const currentMonthSec=months[months.length-1]?.sec||0;
   const previousMonthSec=months.length>1?(months[months.length-2]?.sec||0):0;
   const timeTrend=previousMonthSec>0?Math.round((currentMonthSec-previousMonthSec)/previousMonthSec*100):null;
   const perfPoints=monthPerformance.map((m,i)=>{
-    if(m.rate===null)return null;
+    if(!(m.sec>0||m.totalQuestions>0))return null;
     const x=20+i*(575-20)/Math.max(1,monthPerformance.length-1);
     const y=165-(m.rate/100)*130;
     return x.toFixed(1)+","+Math.max(35,Math.min(165,y)).toFixed(1);
@@ -875,7 +879,7 @@ const dateFilter="Últimos 30 dias";
   '<div class="perf-kpi gold"><span class="perf-icon">▱</span><div><small>Registros de estudo</small><b>'+records.length+'</b><em>sessões registradas</em></div></div>'+
   '<div class="perf-kpi green"><span class="perf-icon">◎</span><div><small>Disciplinas estudadas</small><b>'+studiedSubjects+' de '+D.subjects.length+'</b><em>'+coverage+'% do edital coberto</em></div></div>'+
   '<div class="perf-kpi purple"><span class="perf-icon">▥</span><div><small>Média geral de acertos</small><b>'+(avgAcc===null?'—':avgAcc.toFixed(1).replace(".",",")+'%')+'</b><em>'+totalQuestions+' questões · '+totalCorrect+' acertos · '+totalErrors+' erros</em></div></div></div>'+
-  '<div class="perf-main-grid"><section class="panel perf-chart"><div class="panel-head"><div><h2>▥ Evolução de desempenho</h2></div><span class="perf-badge">'+(trend===null?'—':(trend>=0?"+":"")+trend+"%")+'</span></div><div class="perf-line-chart"><div class="perf-ylabels"><span>100%</span><span>75%</span><span>50%</span></div><div class="perf-chart-area"><div class="perf-gridlines"></div>'+(validRates.length?'<svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+perfPoints+'" fill="none" stroke="#ffd000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+perfPoints+'" fill="none" stroke="rgba(255,208,0,.18)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>'+monthPerformance.map((m,i)=>{if(m.rate===null)return "";const x=20+i*(575-20)/Math.max(1,monthPerformance.length-1);const y=Math.max(35,Math.min(165,165-(m.rate/100)*130));return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="#ffd000"><title>'+esc(m.label)+' • '+m.rate.toFixed(1).replace(".",",")+"%</title></circle>";}).join("")+'</svg>':'<div class="perf-no-data"><b>ⓘ</b><strong>Sem dados de questões</strong><span>Registre questões para visualizar sua evolução de desempenho.</span></div>')+'<div class="perf-xlabels">'+months.map(x=>'<span>'+esc(x.label)+'</span>').join("")+'</div></div></div></section>'+
+  '<div class="perf-main-grid"><section class="panel perf-chart"><div class="panel-head"><div><h2>▥ Evolução de desempenho</h2><small class="perf-chart-subtitle">Índice: 50% tempo de estudo + 50% questões resolvidas</small></div><span class="perf-badge">'+(trend===null?'—':(trend>=0?"+":"")+trend+"%")+'</span></div><div class="perf-line-chart"><div class="perf-ylabels"><span>100%</span><span>75%</span><span>50%</span></div><div class="perf-chart-area"><div class="perf-gridlines"></div>'+(validPerformance.length?'<svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+perfPoints+'" fill="none" stroke="#ffd000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+perfPoints+'" fill="none" stroke="rgba(255,208,0,.18)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>'+monthPerformance.map((m,i)=>{if(!(m.sec>0||m.totalQuestions>0))return "";const x=20+i*(575-20)/Math.max(1,monthPerformance.length-1);const y=Math.max(35,Math.min(165,165-(m.rate/100)*130));return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="#ffd000"><title>'+esc(m.label)+' • Índice '+m.rate.toFixed(1).replace(".",",")+"% • "+moneyTime(m.sec/60)+" estudadas • "+m.totalQuestions+" questões</title></circle>";}).join("")+'</svg>':'<div class="perf-no-data"><b>ⓘ</b><strong>Sem dados de questões</strong><span>Registre questões para visualizar sua evolução de desempenho.</span></div>')+'<div class="perf-xlabels">'+months.map(x=>'<span>'+esc(x.label)+'</span>').join("")+'</div></div></div></section>'+
   '<section class="panel perf-donut"><div class="panel-head"><div><h2>◷ Distribuição do tempo</h2></div></div><div class="donut-row"><div class="donut" style="background:conic-gradient('+conic+')"><div><b>'+moneyTime(totalSec/60)+'</b><span>Total</span></div></div><div class="legend">'+(donut.length?donut.map((x,i)=>'<div><i class="dot '+palette[i]+'"></i><span>'+esc(x.s.name)+'</span><b>'+Math.round(x.sec/donutTotal*100)+'% <small>('+moneyTime(x.sec/60)+')</small></b></div>').join(""):'<div class="perf-muted">Nenhum tempo registrado ainda.</div>')+'</div></div></section></div>'+
   '<section class="panel qperf-panel"><div class="panel-head"><div><span class="section-kicker">DESEMPENHO POR QUESTÕES</span><h2>Questões, acertos e erros</h2><p class="muted">Acompanhe sua evolução por período.</p></div><div class="qperf-tabs"><button class="active" data-qchart="week">Semanal</button><button data-qchart="month">Mensal</button><button data-qchart="year">Anual</button></div></div><div id="question-performance-chart">'+renderQuestionChart("week")+'</div></section>'+'<div class="perf-toolbar"><div class="perf-tabs"><button class="active" data-perf-tab="subject">▱ &nbsp;Por disciplina</button><button data-perf-tab="topic">☷ &nbsp;Por assunto</button><button data-perf-tab="sim">▤ &nbsp;Por simulado</button><button data-perf-tab="month">↗ &nbsp;Evolução mensal</button></div><select class="perf-range"><option>'+dateFilter+'</option><option>Últimos 7 dias</option><option>Últimos 90 dias</option></select><button class="btn perf-refresh" data-action="perf-refresh">↻</button></div>'+
   '<div class="perf-bottom-grid"><section class="panel perf-table"><div class="panel-head"><div><h2 class="perf-table-title">Por disciplina</h2></div></div><div class="perf-table-wrap" id="perf-table-wrap">'+renderTable("subject")+'</div></section>'+
