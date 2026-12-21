@@ -826,7 +826,7 @@ function desempenho(c){
   const donutTotal=donut.reduce((n,x)=>n+x.sec,0)||1;
   let acc=0;
   const conic=donut.length?donut.map((x,i)=>{const a=acc/donutTotal*100;acc+=x.sec;return palette[i]+" "+a+"% "+acc/donutTotal*100+"%"}).join(","):"gray 0% 100%";
-   const trend=monthRates[monthRates.length-1]||0;
+   // trend já é calculado acima com base no aproveitamento real das questões.
     const questionChartData=(mode)=>{
     const now=new Date(),out=[];
     if(mode==="week"){for(let i=6;i>=0;i--){const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const key=d.toISOString().slice(0,10),rows=questionRecords.filter(r=>String(r.date||"")===key);out.push({label:d.toLocaleDateString("pt-BR",{weekday:"short"}).replace(".",""),total:rows.reduce((n,r)=>n+Number(r.total||0),0),correct:rows.reduce((n,r)=>n+Number(r.correct||0),0),errors:rows.reduce((n,r)=>n+Number(r.errors||0),0)})}}
