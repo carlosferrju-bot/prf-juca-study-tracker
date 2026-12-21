@@ -797,44 +797,25 @@ function desempenho(c){
     const sec=records.filter(r=>String(r.date||"").startsWith(key)).reduce((n,r)=>n+Number(r.seconds||0),0);
     months.push({key,label,sec});
   }
-  // EVOLUÇÃO: série cumulativa por dia de atividade.
-  // Cada ponto representa o progresso acumulado de:
-  // 50% tempo líquido estudado + 50% questões resolvidas.
-  // Isso permite enxergar evolução mesmo quando ainda há dados em apenas um mês.
-  const activityByDay={};
-  records.forEach(r=>{
-    const key=String(r.date||"").slice(0,10);
-    if(!key)return;
-    activityByDay[key]=(activityByDay[key]||{sec:0,totalQuestions:0});
-    activityByDay[key].sec+=Number(r.seconds||0);
-  });
-  questionRecords.forEach(r=>{
-    const key=String(r.date||"").slice(0,10);
-    if(!key)return;
-    activityByDay[key]=activityByDay[key]||{sec:0,totalQuestions:0};
-    activityByDay[key].totalQuestions+=Number(r.total||0);
-  });
-  const activityDays=Object.keys(activityByDay).filter(k=>activityByDay[k].sec>0||activityByDay[k].totalQuestions>0).sort();
+  // EVOLUÇÃO REAL: um ponto para cada registro de estudo ou questões.
+  // Assim, vários registros no mesmo mês/dia também aparecem como evolução.
+  // Índice = 50% tempo acumulado + 50% questões acumuladas.
+  const events=[
+    ...records.map(r=>({date:String(r.date||"").slice(0,10),createdAt:Number(r.createdAt)||0,sec:Number(r.seconds||0),questions:0,type:"study"})),
+    ...questionRecords.map(r=>({date:String(r.date||"").slice(0,10),createdAt:Number(r.createdAt)||0,sec:0,questions:Number(r.total||0),type:"questions"}))
+  ].filter(e=>e.date).sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt-b.createdAt);
+  let finalSec=events.reduce((n,e)=>n+e.sec,0);
+  let finalQuestions=events.reduce((n,e)=>n+e.questions,0);
   let cumulativeSec=0,cumulativeQuestions=0;
-  const finalSec=activityDays.reduce((n,k)=>n+activityByDay[k].sec,0);
-  const finalQuestions=activityDays.reduce((n,k)=>n+activityByDay[k].totalQuestions,0);
-  const performanceTimeline=activityDays.map(key=>{
-    const d=new Date(key+"T00:00:00");
-    cumulativeSec+=activityByDay[key].sec;
-    cumulativeQuestions+=activityByDay[key].totalQuestions;
-    const timeScore=finalSec>0?(cumulativeSec/finalSec)*100:0;
-    const questionScore=finalQuestions>0?(cumulativeQuestions/finalQuestions)*100:0;
-    const rate=(timeScore+questionScore)/2;
+  const performanceTimeline=events.map((e,i)=>{
+    cumulativeSec+=e.sec;
+    cumulativeQuestions+=e.questions;
+    const timeScore=finalSec>0?cumulativeSec/finalSec*100:0;
+    const questionScore=finalQuestions>0?cumulativeQuestions/finalQuestions*100:0;
     return {
-      key,
-      label:d.toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replace(".",""),
-      sec:activityByDay[key].sec,
-      totalQuestions:activityByDay[key].totalQuestions,
-      cumulativeSec,
-      cumulativeQuestions,
-      timeScore,
-      questionScore,
-      rate
+      ...e,index:i+1,cumulativeSec,cumulativeQuestions,
+      timeScore,questionScore,rate:(timeScore+questionScore)/2,
+      label:e.date.split("-").reverse().slice(0,2).join("/")
     };
   });
   const validPerformance=performanceTimeline;
