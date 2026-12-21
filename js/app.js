@@ -797,35 +797,58 @@ function desempenho(c){
     const sec=records.filter(r=>String(r.date||"").startsWith(key)).reduce((n,r)=>n+Number(r.seconds||0),0);
     months.push({key,label,sec});
   }
-  // Evolução de desempenho = índice composto de ESTUDO + QUESTÕES.
-  // Peso: 50% tempo líquido estudado + 50% quantidade de questões resolvidas.
-  // Não usa aproveitamento/acertos para este gráfico.
-  const monthPerformance=months.map(m=>{
-    const rows=questionRecords.filter(r=>String(r.date||"").startsWith(m.key));
-    const totalQuestions=rows.reduce((n,r)=>n+Number(r.total||0),0);
-    return {...m,totalQuestions};
+  // EVOLUÇÃO: série cumulativa por dia de atividade.
+  // Cada ponto representa o progresso acumulado de:
+  // 50% tempo líquido estudado + 50% questões resolvidas.
+  // Isso permite enxergar evolução mesmo quando ainda há dados em apenas um mês.
+  const activityByDay={};
+  records.forEach(r=>{
+    const key=String(r.date||"").slice(0,10);
+    if(!key)return;
+    activityByDay[key]=(activityByDay[key]||{sec:0,totalQuestions:0});
+    activityByDay[key].sec+=Number(r.seconds||0);
   });
-  const maxSec=Math.max(1,...monthPerformance.map(m=>m.sec));
-  const maxQuestions=Math.max(1,...monthPerformance.map(m=>m.totalQuestions));
-  monthPerformance.forEach(m=>{
-    m.timeScore=m.sec/maxSec*100;
-    m.questionScore=m.totalQuestions/maxQuestions*100;
-    m.rate=(m.timeScore+m.questionScore)/2;
+  questionRecords.forEach(r=>{
+    const key=String(r.date||"").slice(0,10);
+    if(!key)return;
+    activityByDay[key]=activityByDay[key]||{sec:0,totalQuestions:0};
+    activityByDay[key].totalQuestions+=Number(r.total||0);
   });
-  const validPerformance=monthPerformance.filter(m=>m.sec>0||m.totalQuestions>0);
+  const activityDays=Object.keys(activityByDay).filter(k=>activityByDay[k].sec>0||activityByDay[k].totalQuestions>0).sort();
+  let cumulativeSec=0,cumulativeQuestions=0;
+  const finalSec=activityDays.reduce((n,k)=>n+activityByDay[k].sec,0);
+  const finalQuestions=activityDays.reduce((n,k)=>n+activityByDay[k].totalQuestions,0);
+  const performanceTimeline=activityDays.map(key=>{
+    const d=new Date(key+"T00:00:00");
+    cumulativeSec+=activityByDay[key].sec;
+    cumulativeQuestions+=activityByDay[key].totalQuestions;
+    const timeScore=finalSec>0?(cumulativeSec/finalSec)*100:0;
+    const questionScore=finalQuestions>0?(cumulativeQuestions/finalQuestions)*100:0;
+    const rate=(timeScore+questionScore)/2;
+    return {
+      key,
+      label:d.toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replace(".",""),
+      sec:activityByDay[key].sec,
+      totalQuestions:activityByDay[key].totalQuestions,
+      cumulativeSec,
+      cumulativeQuestions,
+      timeScore,
+      questionScore,
+      rate
+    };
+  });
+  const validPerformance=performanceTimeline;
   const currentPerf=validPerformance.length?validPerformance[validPerformance.length-1].rate:null;
   const previousPerf=validPerformance.length>1?validPerformance[validPerformance.length-2].rate:null;
   const trend=currentPerf!==null&&previousPerf!==null?Math.round(currentPerf-previousPerf):null;
-  const maxMonth=Math.max(1,...months.map(x=>x.sec));
   const currentMonthSec=months[months.length-1]?.sec||0;
   const previousMonthSec=months.length>1?(months[months.length-2]?.sec||0):0;
   const timeTrend=previousMonthSec>0?Math.round((currentMonthSec-previousMonthSec)/previousMonthSec*100):null;
-  const perfPoints=monthPerformance.map((m,i)=>{
-    if(!(m.sec>0||m.totalQuestions>0))return null;
-    const x=20+i*(575-20)/Math.max(1,monthPerformance.length-1);
+  const perfPoints=performanceTimeline.map((m,i)=>{
+    const x=20+i*(575-20)/Math.max(1,performanceTimeline.length-1);
     const y=165-(m.rate/100)*130;
     return x.toFixed(1)+","+Math.max(35,Math.min(165,y)).toFixed(1);
-  }).filter(Boolean).join(" ");
+  }).join(" ");
   const strongest=[...bySubject].filter(x=>x.qTotal>0).sort((a,b)=>(b.qAcc||0)-(a.qAcc||0)||b.qTotal-a.qTotal)[0]||[...bySubject].filter(x=>x.sec>0).sort((a,b)=>b.cov-a.cov||b.sec-a.sec)[0];
   const weakest=[...bySubject].filter(x=>x.qTotal>0).sort((a,b)=>(a.qAcc||0)-(b.qAcc||0)||b.qTotal-a.qTotal)[0]||[...bySubject].filter(x=>x.s.topics.length).sort((a,b)=>a.cov-b.cov||a.sec-b.sec)[0];
   const palette=["blue","gold","green","purple","gray"];
@@ -879,7 +902,7 @@ const dateFilter="Últimos 30 dias";
   '<div class="perf-kpi gold"><span class="perf-icon">▱</span><div><small>Registros de estudo</small><b>'+records.length+'</b><em>sessões registradas</em></div></div>'+
   '<div class="perf-kpi green"><span class="perf-icon">◎</span><div><small>Disciplinas estudadas</small><b>'+studiedSubjects+' de '+D.subjects.length+'</b><em>'+coverage+'% do edital coberto</em></div></div>'+
   '<div class="perf-kpi purple"><span class="perf-icon">▥</span><div><small>Média geral de acertos</small><b>'+(avgAcc===null?'—':avgAcc.toFixed(1).replace(".",",")+'%')+'</b><em>'+totalQuestions+' questões · '+totalCorrect+' acertos · '+totalErrors+' erros</em></div></div></div>'+
-  '<div class="perf-main-grid"><section class="panel perf-chart"><div class="panel-head"><div><h2>▥ Evolução de desempenho</h2><small class="perf-chart-subtitle">Índice: 50% tempo de estudo + 50% questões resolvidas</small></div><span class="perf-badge">'+(trend===null?'—':(trend>=0?"+":"")+trend+"%")+'</span></div><div class="perf-line-chart"><div class="perf-ylabels"><span>100%</span><span>75%</span><span>50%</span></div><div class="perf-chart-area"><div class="perf-gridlines"></div>'+(validPerformance.length?'<svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+perfPoints+'" fill="none" stroke="#ffd000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+perfPoints+'" fill="none" stroke="rgba(255,208,0,.18)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>'+monthPerformance.map((m,i)=>{if(!(m.sec>0||m.totalQuestions>0))return "";const x=20+i*(575-20)/Math.max(1,monthPerformance.length-1);const y=Math.max(35,Math.min(165,165-(m.rate/100)*130));return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.5" fill="#ffd000"><title>'+esc(m.label)+' • Índice '+m.rate.toFixed(1).replace(".",",")+"% • "+moneyTime(m.sec/60)+" estudadas • "+m.totalQuestions+" questões</title></circle>";}).join("")+'</svg>':'<div class="perf-no-data"><b>ⓘ</b><strong>Sem dados de questões</strong><span>Registre questões para visualizar sua evolução de desempenho.</span></div>')+'<div class="perf-xlabels">'+months.map(x=>'<span>'+esc(x.label)+'</span>').join("")+'</div></div></div></section>'+
+  '<div class="perf-main-grid"><section class="panel perf-chart"><div class="panel-head"><div><h2>▥ Evolução de desempenho</h2><small class="perf-chart-subtitle">Índice: 50% tempo de estudo + 50% questões resolvidas</small></div><span class="perf-badge">'+(trend===null?'—':(trend>=0?"+":"")+trend+"%")+'</span></div><div class="perf-line-chart"><div class="perf-ylabels"><span>100%</span><span>75%</span><span>50%</span></div><div class="perf-chart-area"><div class="perf-gridlines"></div>'+(validPerformance.length?'<svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+perfPoints+'" fill="none" stroke="#ffd000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+perfPoints+'" fill="none" stroke="rgba(255,208,0,.18)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>'+performanceTimeline.map((m,i)=>{const x=20+i*(575-20)/Math.max(1,performanceTimeline.length-1);const y=Math.max(35,Math.min(165,165-(m.rate/100)*130));return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="4" fill="#ffd000"><title>'+esc(m.label)+' • Índice acumulado '+m.rate.toFixed(1).replace(".",",")+"% • "+moneyTime(m.cumulativeSec/60)+" acumuladas • "+m.cumulativeQuestions+" questões acumuladas</title></circle>";}).join("")+'</svg>':'<div class="perf-no-data"><b>ⓘ</b><strong>Sem dados de questões</strong><span>Registre questões para visualizar sua evolução de desempenho.</span></div>')+'<div class="perf-xlabels">'+performanceTimeline.map(x=>'<span>'+esc(x.label)+'</span>').join("")+'</div></div></div></section>'+
   '<section class="panel perf-donut"><div class="panel-head"><div><h2>◷ Distribuição do tempo</h2></div></div><div class="donut-row"><div class="donut" style="background:conic-gradient('+conic+')"><div><b>'+moneyTime(totalSec/60)+'</b><span>Total</span></div></div><div class="legend">'+(donut.length?donut.map((x,i)=>'<div><i class="dot '+palette[i]+'"></i><span>'+esc(x.s.name)+'</span><b>'+Math.round(x.sec/donutTotal*100)+'% <small>('+moneyTime(x.sec/60)+')</small></b></div>').join(""):'<div class="perf-muted">Nenhum tempo registrado ainda.</div>')+'</div></div></section></div>'+
   '<section class="panel qperf-panel"><div class="panel-head"><div><span class="section-kicker">DESEMPENHO POR QUESTÕES</span><h2>Questões, acertos e erros</h2><p class="muted">Acompanhe sua evolução por período.</p></div><div class="qperf-tabs"><button class="active" data-qchart="week">Semanal</button><button data-qchart="month">Mensal</button><button data-qchart="year">Anual</button></div></div><div id="question-performance-chart">'+renderQuestionChart("week")+'</div></section>'+'<div class="perf-toolbar"><div class="perf-tabs"><button class="active" data-perf-tab="subject">▱ &nbsp;Por disciplina</button><button data-perf-tab="topic">☷ &nbsp;Por assunto</button><button data-perf-tab="sim">▤ &nbsp;Por simulado</button><button data-perf-tab="month">↗ &nbsp;Evolução mensal</button></div><select class="perf-range"><option>'+dateFilter+'</option><option>Últimos 7 dias</option><option>Últimos 90 dias</option></select><button class="btn perf-refresh" data-action="perf-refresh">↻</button></div>'+
   '<div class="perf-bottom-grid"><section class="panel perf-table"><div class="panel-head"><div><h2 class="perf-table-title">Por disciplina</h2></div></div><div class="perf-table-wrap" id="perf-table-wrap">'+renderTable("subject")+'</div></section>'+
