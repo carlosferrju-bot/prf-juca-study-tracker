@@ -811,6 +811,11 @@ function desempenho(c){
   const previousPerf=validRates.length>1?validRates[validRates.length-2].rate:null;
   const trend=currentPerf!==null&&previousPerf!==null?Math.round(currentPerf-previousPerf):null;
   const maxMonth=Math.max(1,...months.map(x=>x.sec));
+  // Variação de tempo estudado (KPI superior) é diferente da evolução de
+  // aproveitamento das questões (gráfico). Nunca exibir null/NaN.
+  const currentMonthSec=months[months.length-1]?.sec||0;
+  const previousMonthSec=months.length>1?(months[months.length-2]?.sec||0):0;
+  const timeTrend=previousMonthSec>0?Math.round((currentMonthSec-previousMonthSec)/previousMonthSec*100):null;
   const perfPoints=monthPerformance.map((m,i)=>{
     if(m.rate===null)return null;
     const x=20+i*(575-20)/Math.max(1,monthPerformance.length-1);
@@ -866,7 +871,7 @@ const dateFilter="Últimos 30 dias";
   c.innerHTML=
   perfInlineStyle+
   '<div class="perf-hero"><div class="perf-hero-copy"><span class="eyebrow">INTELIGÊNCIA DE ESTUDO</span><h1>Desempenho</h1><p>Acompanhe sua evolução, identifique pontos fortes e o que precisa reforçar.</p></div><div class="perf-hero-mark">↗</div></div>'+
-  '<div class="perf-kpis"><div class="perf-kpi blue"><span class="perf-icon">◷</span><div><small>Tempo total de estudo</small><b>'+moneyTime(totalSec/60)+'</b><em>'+((trend>=0?"+":"")+trend)+'% <span>vs. mês anterior</span></em></div></div>'+
+  '<div class="perf-kpis"><div class="perf-kpi blue"><span class="perf-icon">◷</span><div><small>Tempo total de estudo</small><b>'+moneyTime(totalSec/60)+'</b><em>'+(timeTrend===null?'—':(timeTrend>=0?"+":"")+timeTrend)+'% <span>vs. mês anterior</span></em></div></div>'+
   '<div class="perf-kpi gold"><span class="perf-icon">▱</span><div><small>Registros de estudo</small><b>'+records.length+'</b><em>sessões registradas</em></div></div>'+
   '<div class="perf-kpi green"><span class="perf-icon">◎</span><div><small>Disciplinas estudadas</small><b>'+studiedSubjects+' de '+D.subjects.length+'</b><em>'+coverage+'% do edital coberto</em></div></div>'+
   '<div class="perf-kpi purple"><span class="perf-icon">▥</span><div><small>Média geral de acertos</small><b>'+(avgAcc===null?'—':avgAcc.toFixed(1).replace(".",",")+'%')+'</b><em>'+totalQuestions+' questões · '+totalCorrect+' acertos · '+totalErrors+' erros</em></div></div></div>'+
