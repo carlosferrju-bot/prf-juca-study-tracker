@@ -12,7 +12,7 @@ const richHTML=v=>{
   return tpl.innerHTML||esc(raw).split(String.fromCharCode(10)).join("<br>");
 };
 const uid=()=>crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const moneyTime=m=>{m=Math.max(0,Number(m)||0);return Math.floor(m/60)+"h "+String(Math.round(m%60)).padStart(2,"0")+"min"};
 const secTime=s=>{s=Math.max(0,Math.floor(Number(s)||0));return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,"0")).join(":")};
 const dateBR=d=>d?new Date(d+"T12:00:00").toLocaleDateString("pt-BR"):"—";
@@ -324,7 +324,7 @@ function slug(v){return String(v||"").toLowerCase().normalize("NFD").replace(/[\
 function render(){renderShell();if(view==="flashcards"&&window.renderFlashcardsV3){window.renderFlashcardsV3($("#page"))}else{({dashboard,registro,flashcards,plano,cronograma,edital,desempenho,config,admin,media,"editais-admin":editaisAdmin}[view]||dashboard)($("#page"))}applySiteMedia();renderTimer();if(modal&&!window.__jucaPreservedModal)openModal(modal);window.__jucaPreservedModal=false}
 function stat(label,value,meta,p){return '<article class="stat"><label>'+label+'</label><strong>'+value+'</strong><small>'+meta+'</small><div class="meter"><i style="width:'+p+'%"></i></div></article>'}
 function dashboard(c){
-const day=total(r=>r.date===today()),wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
+const savedToday=total(r=>r.date===today()),liveToday=(timer.running||timer.paused)?timerStudySeconds():0,day=savedToday+liveToday,wk=total(r=>inWeek(r.date)),mo=total(r=>r.date?.slice(0,7)===today().slice(0,7)),ed=doneTopics(),all=allTopics(),days=examDays();
 const by=D.subjects.map(s=>({s,sec:total(r=>r.s===s.id)})).sort((a,b)=>b.sec-a.sec),recent=[...db.records].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
 const priority=[...D.subjects].sort((a,b)=>b.strategicWeight-a.strategicWeight).slice(0,3);
 const quick=[["edital","◫","Editar conteúdo"],["plano","▱","Plano de estudos"],["cronograma","◷","Cronograma"],["flashcards","◇","Flashcards"],["desempenho","▥","Desempenho"],["config","◎","Metas"]];
